@@ -57,10 +57,10 @@ def test_no_gap_when_wicks_overlap():
 def test_bullish_order_block_uses_nearest_prior_bearish_candle():
     candles = make_bars([
         (10, 11, 9, 10.5), (10.5, 11, 9, 9.5),
-        (9.5, 11, 9, 10), (10, 11, 9, 10), (9, 20, 8.5, 19),
+        (9.5, 11, 9, 10), (10, 11, 9, 9.5), (9, 20, 8.5, 19),
     ])
     blocks = detect_order_blocks(candles, as_of=candles[-1].closed_at,
-                                 atr_period=2, displacement_atr_multiple=1.5)
+                                 atr_period=2, displacement_atr_multiple=1.4)
     assert len(blocks) == 1
     block = blocks[0]
     assert block.direction == "BULLISH"
