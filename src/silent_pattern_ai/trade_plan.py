@@ -7,9 +7,9 @@ directional readiness and trade geometry.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Sequence
 
 from .multi_timeframe import MultiTimeframeAnalysis
 from .pivot_points import TradePlan, build_trade_plan
