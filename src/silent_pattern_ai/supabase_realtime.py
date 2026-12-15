@@ -1,0 +1,197 @@
+"""Private Supabase Realtime hints plus durable REST catch-up.
+
+Realtime messages are hints only. The owner-scoped market_candles table remains
+the source of truth, so reconnects and missed notifications are repaired by
+cursor-based REST reads. The optional Supabase SDK is imported only when used.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import math
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+from typing import Any
+
+from silent_pattern_ai.supabase_archive import ArchivedCandle, SupabaseArchiveReader
+
+TokenProvider = Callable[[], Awaitable[str]]
+ReaderFactory = Callable[[str], SupabaseArchiveReader]
+ClientFactory = Callable[[str, str], Awaitable[Any]]
+CandleHandler = Callable[[list[ArchivedCandle]], object]
+
+
+class SupabaseRealtimeError(RuntimeError):
+    """Raised when the private Realtime watcher cannot be configured safely."""
+
+
+async def _default_client_factory(project_url: str, publishable_key: str) -> Any:
+    try:
+        from supabase import acreate_client
+    except ImportError as exc:
+        raise SupabaseRealtimeError(
+            "Install the optional 'realtime' extra to use Supabase Realtime."
+        ) from exc
+    return await acreate_client(project_url, publishable_key)
+
+
+class SupabaseRealtimeArchiveWatcher:
+    """Watch one authenticated user's private candle topic and repair missed rows."""
+
+    def __init__(
+        self,
+        *,
+        project_url: str,
+        publishable_key: str,
+        user_id: str,
+        token_provider: TokenProvider,
+        reader_factory: ReaderFactory,
+        client_factory: ClientFactory = _default_client_factory,
+    ) -> None:
+        self.project_url = project_url.rstrip("/")
+        self.publishable_key = publishable_key.strip()
+        self.user_id = user_id.strip()
+        self.token_provider = token_provider
+        self.reader_factory = reader_factory
+        self.client_factory = client_factory
+        if not self.project_url.startswith("https://"):
+            raise ValueError("Supabase project URL must use HTTPS.")
+        if not self.publishable_key or not self.user_id:
+            raise ValueError("A publishable key and verified authenticated user ID are required.")
+
+    async def watch(
+        self,
+        symbol: str,
+        timeframe: str,
+        on_candles: CandleHandler,
+        stop_event: asyncio.Event,
+        *,
+        poll_interval: float = 20.0,
+        initial_backoff: float = 1.0,
+        maximum_backoff: float = 30.0,
+    ) -> None:
+        """Run until stopped; reconnect and backfill from the last delivered candle."""
+        normalized_symbol = symbol.strip().upper()
+        normalized_timeframe = timeframe.strip().lower()
+        if not normalized_symbol or not normalized_timeframe:
+            raise ValueError("symbol and timeframe are required.")
+        if not math.isfinite(poll_interval) or poll_interval <= 0:
+            raise ValueError("poll_interval must be finite and positive.")
+        if (
+            not math.isfinite(initial_backoff)
+            or not math.isfinite(maximum_backoff)
+            or initial_backoff <= 0
+            or maximum_backoff < initial_backoff
+        ):
+            raise ValueError("Reconnect backoff values must be finite, positive and ordered.")
+
+        cursor: datetime | None = None
+        backoff = initial_backoff
+        topic = f"user:{self.user_id}:market-candles"
+
+        while not stop_event.is_set():
+            client = None
+            channel = None
+            try:
+                access_token = await self._get_access_token()
+                client = await self.client_factory(self.project_url, self.publishable_key)
+                client.realtime.set_auth(access_token)
+
+                wake = asyncio.Event()
+                channel = client.channel(topic, {"config": {"private": True}})
+                channel.on_broadcast("candles_archived", lambda _payload: wake.set())
+                await channel.subscribe()
+
+                cursor = await self._drain_archive(
+                    normalized_symbol, normalized_timeframe, cursor, on_candles, access_token
+                )
+                backoff = initial_backoff
+
+                while not stop_event.is_set():
+                    try:
+                        await asyncio.wait_for(wake.wait(), timeout=poll_interval)
+                    except TimeoutError:
+                        pass
+                    wake.clear()
+                    if stop_event.is_set():
+                        break
+
+                    # Refresh the JWT before both Realtime and REST operations.
+                    access_token = await self._get_access_token()
+                    client.realtime.set_auth(access_token)
+                    cursor = await self._drain_archive(
+                        normalized_symbol, normalized_timeframe, cursor, on_candles, access_token
+                    )
+            except Exception:
+                if stop_event.is_set():
+                    break
+                try:
+                    await asyncio.wait_for(stop_event.wait(), timeout=backoff)
+                except TimeoutError:
+                    pass
+                backoff = min(maximum_backoff, backoff * 2)
+            finally:
+                if channel is not None:
+                    try:
+                        await channel.unsubscribe()
+                    except Exception:
+                        pass
+                if client is not None:
+                    try:
+                        await client.aclose()
+                    except Exception:
+                        pass
+
+    async def _get_access_token(self) -> str:
+        token = await self.token_provider()
+        if not isinstance(token, str) or not token.strip():
+            raise SupabaseRealtimeError("The authenticated session has no current access token.")
+        return token.strip()
+
+    async def _drain_archive(
+        self,
+        symbol: str,
+        timeframe: str,
+        cursor: datetime | None,
+        on_candles: CandleHandler,
+        access_token: str,
+    ) -> datetime | None:
+        """Deliver a bounded initial snapshot, then every later page without gaps."""
+        reader = self.reader_factory(access_token)
+        if cursor is None:
+            batch = await asyncio.to_thread(
+                reader.fetch_closed_candles, symbol, timeframe, limit=500
+            )
+            if batch:
+                await self._deliver(on_candles, batch)
+                cursor = batch[-1].candle.opened_at
+            return cursor
+
+        while True:
+            batch = await asyncio.to_thread(
+                reader.fetch_closed_candles,
+                symbol,
+                timeframe,
+                limit=1000,
+                after=cursor,
+            )
+            if not batch:
+                break
+            await self._deliver(on_candles, batch)
+            next_cursor = batch[-1].candle.opened_at
+            if next_cursor <= cursor:
+                raise SupabaseRealtimeError("Archive cursor did not advance; refusing an infinite loop.")
+            cursor = next_cursor
+            if len(batch) < 1000:
+                break
+        return cursor
+
+    @staticmethod
+    async def _deliver(
+        handler: CandleHandler,
+        candles: list[ArchivedCandle],
+    ) -> None:
+        result = handler(candles)
+        if inspect.isawaitable(result):
+            await result
