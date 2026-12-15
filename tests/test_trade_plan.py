@@ -31,7 +31,7 @@ def aligned_analysis(as_of, bearish=False):
 
 
 def level(price, source, at, confirmed=True):
-    return PriceEvidence(price, source, at, confirmed)
+    return PriceEvidence(price, source, at, "BTCUSDT", "5m", confirmed)
 
 
 def test_generates_long_plan_from_aligned_confirmed_external_levels():
@@ -111,3 +111,17 @@ def test_missing_levels_and_invalid_cutoff_never_create_prices():
     assert result.status == "WAIT"
     assert result.plan is None
     assert any("Missing entry" in reason for reason in result.reasons)
+
+
+def test_waits_when_price_evidence_belongs_to_another_symbol():
+    now = datetime(2026, 2, 1, tzinfo=UTC)
+    result = generate_trade_plan(
+        aligned_analysis(now),
+        entry=PriceEvidence(100, "entry", now, "ETHUSDT", "5m"),
+        stop_loss=level(95, "stop", now),
+        target_levels=(level(105, "t1", now), level(110, "t2", now)),
+        as_of=now,
+    )
+    assert result.status == "WAIT"
+    assert result.plan is None
+    assert any("symbol does not match" in reason for reason in result.reasons)
