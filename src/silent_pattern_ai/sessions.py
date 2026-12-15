@@ -102,3 +102,100 @@ def aggregate_completed_session(
         close=candles[-1].close,
         volume=sum(volumes),
     )
+
+
+
+def aggregate_completed_period(
+    candles: Sequence[Candle],
+    *,
+    expected_sessions: Sequence[tuple[datetime, datetime]],
+    period_open: datetime,
+    period_close: datetime,
+    as_of: datetime,
+    target_timeframe: str,
+) -> Candle:
+    """Aggregate completed session candles into a larger completed period.
+
+    Unlike intraday-bar aggregation, this accepts calendar gaps between
+    expected sessions (for example, a weekend between Friday and Monday).
+    The caller supplies the exact session windows from the instrument calendar.
+    Every expected session must have exactly one matching completed candle.
+    """
+    if not candles or not expected_sessions:
+        raise ValueError("candles and expected_sessions must be non-empty")
+    boundaries = [("period_open", period_open), ("period_close", period_close), ("as_of", as_of)]
+    for name, value in boundaries:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError(f"{name} must be timezone-aware")
+    utc_period_open = period_open.astimezone(UTC)
+    utc_period_close = period_close.astimezone(UTC)
+    utc_as_of = as_of.astimezone(UTC)
+    if utc_period_open >= utc_period_close:
+        raise ValueError("period_open must be earlier than period_close")
+    if utc_period_close > utc_as_of:
+        raise ValueError("period is not complete at the requested as_of time")
+    if not target_timeframe.strip():
+        raise ValueError("target_timeframe must be non-empty")
+
+    normalized_windows: list[tuple[datetime, datetime]] = []
+    previous_close: datetime | None = None
+    for session_open, session_close in expected_sessions:
+        if (
+            session_open.tzinfo is None or session_open.utcoffset() is None
+            or session_close.tzinfo is None or session_close.utcoffset() is None
+        ):
+            raise ValueError("expected session boundaries must be timezone-aware")
+        open_utc, close_utc = session_open.astimezone(UTC), session_close.astimezone(UTC)
+        if open_utc >= close_utc:
+            raise ValueError("each expected session must have positive duration")
+        if open_utc < utc_period_open or close_utc > utc_period_close:
+            raise ValueError("expected session falls outside the period")
+        if previous_close is not None and open_utc < previous_close:
+            raise ValueError("expected sessions must be ordered and non-overlapping")
+        normalized_windows.append((open_utc, close_utc))
+        previous_close = close_utc
+
+    first = candles[0]
+    if not first.is_timezone_aware:
+        raise ValueError("source candle timestamps must be timezone-aware")
+    symbol, source_timeframe = first.symbol, first.timeframe
+    highs: list[float] = []
+    lows: list[float] = []
+    volumes: list[float] = []
+    if len(candles) != len(normalized_windows):
+        raise ValueError("one completed candle is required for every expected session")
+
+    for candle, (expected_open, expected_close) in zip(candles, normalized_windows, strict=True):
+        if not candle.is_timezone_aware:
+            raise ValueError("source candle timestamps must be timezone-aware")
+        if candle.symbol != symbol or candle.timeframe != source_timeframe:
+            raise ValueError("all source candles must share symbol and timeframe")
+        if (
+            candle.opened_at.astimezone(UTC) != expected_open
+            or candle.closed_at.astimezone(UTC) != expected_close
+        ):
+            raise ValueError("source candle does not match its expected session window")
+        values = (candle.open, candle.high, candle.low, candle.close, candle.volume)
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("source OHLCV values must be finite")
+        if candle.volume < 0:
+            raise ValueError("source volume must be non-negative")
+        if candle.high < max(candle.open, candle.close, candle.low):
+            raise ValueError("source high is inconsistent with OHLC")
+        if candle.low > min(candle.open, candle.close, candle.high):
+            raise ValueError("source low is inconsistent with OHLC")
+        highs.append(candle.high)
+        lows.append(candle.low)
+        volumes.append(candle.volume)
+
+    return Candle(
+        symbol=symbol,
+        timeframe=target_timeframe,
+        opened_at=period_open,
+        closed_at=period_close,
+        open=first.open,
+        high=max(highs),
+        low=min(lows),
+        close=candles[-1].close,
+        volume=sum(volumes),
+    )
