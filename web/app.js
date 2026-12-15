@@ -37,6 +37,8 @@ const disconnectButton = byId("disconnect-core-button");
 const authBadge = byId("connection-badge");
 const instrumentFilter = byId("instrument-filter");
 const timeframeFilter = byId("timeframe-filter");
+const tradingStyleFilter = byId("trading-style-filter");
+const STYLE_FRAMES = { CLASSIC_INTRADAY: { bias: "1h", structure: "15m", entry: "5m" }, FAST_SCALPING: { bias: "15m", structure: "5m", entry: "1m" }, SLOWER_INTRADAY: { bias: "1d", structure: "4h", entry: "30m" } };
 let currentUserId = null;
 let archiveChannel = null;
 let activeSeries = null;
@@ -294,10 +296,10 @@ function renderPatternMeter(result) {
 }
 
 function renderPatternTradePlan(pattern) {
-  const plan = pattern?.trade_plan;
+  const plan = pattern?.trade_plan || ((!pattern || activeScan?.trade_plan?.status !== "CONDITIONAL") ? activeScan?.trade_plan : null);
   const valid = Boolean(plan && plan.status === "CONDITIONAL" &&
     [plan.entry, plan.tp1, plan.tp2, plan.sl].every(value => Number.isFinite(Number(value))));
-  setText("pattern-plan-status", valid ? "CONDITIONAL · VERIFY MTF" : "WAIT / UNASSESSED");
+  setText("pattern-plan-status", valid ? "CONDITIONAL · " + (plan.direction || "DIRECTION") : "WAIT / UNASSESSED");
   setText("pattern-plan-entry", valid ? formatPrice(plan.entry) : "—");
   setText("pattern-plan-tp1", valid ? formatPrice(plan.tp1) : "—");
   setText("pattern-plan-tp2", valid ? formatPrice(plan.tp2) : "—");
@@ -305,8 +307,51 @@ function renderPatternTradePlan(pattern) {
   setText("pattern-plan-note", valid
     ? "Entry from latest confirmed close; SL and targets from confirmed swing structure. " +
       "R:R TP1 " + plan.risk_reward_1 + ":1 · TP2 " + plan.risk_reward_2 +
-      ":1. Single timeframe only: confirm multi-timeframe alignment and fresh price in CORE."
-    : "No valid confirmed swing geometry for all four levels. The app will not invent Entry, TP1, TP2 or SL.");
+      ":1. MTF " + Object.values(plan.timeframes || {}).join(" / ") + ". Pivot families: " +
+      (plan.pivot_families || []).join(", ") + ". Conditional research levels, not orders."
+    : (plan?.reason || "No valid confirmed multi-timeframe, pivot and structural geometry. Entry, TP1, TP2 and SL remain unavailable."));
+
+  const mtfNode = byId("pattern-mtf-status");
+  if (mtfNode) {
+    mtfNode.replaceChildren();
+    const frames = activeScan?.timeframes || {};
+    const states = activeScan?.timeframe_status || {};
+    for (const [role, frame] of Object.entries(frames)) {
+      const item = document.createElement("span");
+      const state = states[frame];
+      item.className = "plan-context-item " + (state?.available && !state?.stale ? "ready" : "waiting");
+      item.textContent = role.toUpperCase() + " · " + frame + " · " +
+        (state?.stale ? "STALE" : state?.available ? "READY" : "MISSING");
+      mtfNode.appendChild(item);
+    }
+    if (!Object.keys(frames).length) mtfNode.textContent = "Run a scan to inspect timeframe alignment.";
+    if (plan?.mtf) {
+      const alignment = document.createElement("small");
+      alignment.textContent = "Bias: " + (plan.mtf.bias || "—") +
+        " · Structure: " + (plan.mtf.structure || "—") +
+        (plan.premium_discount ? " · " + plan.premium_discount.location : "");
+      mtfNode.appendChild(alignment);
+    }
+  }
+  const pivotNode = byId("pattern-pivot-levels");
+  if (pivotNode) {
+    pivotNode.replaceChildren();
+    const levels = activeScan?.pivot_levels || [];
+    const families = [...new Set(levels.map(level => level.family))];
+    for (const family of families) {
+      const group = document.createElement("div");
+      group.className = "pivot-family";
+      const name = document.createElement("strong");
+      name.textContent = family;
+      const values = document.createElement("span");
+      values.textContent = levels.filter(level => level.family === family &&
+        ["P", "S1", "R1"].includes(level.level))
+        .map(level => level.level + " " + formatPrice(level.price)).join(" · ");
+      group.append(name, values);
+      pivotNode.appendChild(group);
+    }
+    if (!levels.length) pivotNode.textContent = "Daily pivot levels unavailable; no pivot-based plan can qualify.";
+  }
 }
 
 function formatPrice(value) {
@@ -384,13 +429,14 @@ async function runPatternScan() {
   const response = await fetch(PATTERN_API_URL + "/v1/scan", {
     method: "POST",
     headers: { "Authorization": "Bearer " + data.session.access_token, "Content-Type": "application/json" },
-    body: JSON.stringify({ symbol: activeSeries.symbol, timeframe: activeSeries.timeframe, limit: 500 }),
+    body: JSON.stringify({ symbol: activeSeries.symbol, timeframe: activeSeries.timeframe, trading_style: tradingStyleFilter?.value || "CLASSIC_INTRADAY", limit: 500 }),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.detail || "Pattern scan request failed (" + response.status + ").");
   activeScan = result;
   latestPatterns = Array.isArray(result.patterns) ? result.patterns : [];
   renderPatternMeter(result);
+  renderPatternTradePlan(latestPatterns.find(item => item.trade_plan) || null);
   const stale = result.status === "STALE_DATA";
   setText("scanner-empty-eyebrow", stale ? "STALE ARCHIVE" : "NATIVE DETECTOR RESULT");
   setText("scanner-empty-title", stale ? "Historical findings only." :
@@ -411,18 +457,8 @@ async function runPatternScan() {
 async function chooseSeries() {
   if (!seriesIndex.length) return;
   const symbol = (instrumentFilter?.value || seriesIndex[0].symbol).trim().toUpperCase();
-  const timeframe = timeframeFilter?.value && timeframeFilter.value !== "all"
-    ? timeframeFilter.value
-    : (seriesIndex.find(item => item.symbol === symbol)?.timeframe || seriesIndex[0].timeframe);
-  const exists = seriesIndex.some(item => item.symbol === symbol && item.timeframe === timeframe);
-  if (!exists) {
-    const match = seriesIndex.find(item => item.symbol === symbol);
-    if (!match) {
-      setText("chart-title", "No archived series for " + symbol);
-      return;
-    }
-    return loadCandles(match.symbol, match.timeframe);
-  }
+  const selectedStyle = tradingStyleFilter?.value || "CLASSIC_INTRADAY";
+  const timeframe = STYLE_FRAMES[selectedStyle]?.entry || "5m";
   return loadCandles(symbol, timeframe);
 }
 
@@ -487,7 +523,7 @@ async function connectArchive(session) {
   if (scannerEyebrow) scannerEyebrow.textContent = series.length ? "CLOSED CANDLE ARCHIVE CONNECTED" : "NO ARCHIVE HISTORY";
   if (scannerTitle) scannerTitle.textContent = series.length ? "Market data is ready. Detection engine is next." : "No CORE candles found yet.";
   if (scannerCopy) scannerCopy.textContent = series.length
-    ? "Authenticated, provenance-tagged closed candles are available. The detector execution API is not yet connected to this browser interface, so no pattern candidates are being invented."
+    ? "Authenticated closed candles are available. Select a trading style to run its required multi-timeframe pattern and pivot analysis."
     : "Authentication succeeded, but this account has no archived SILENT CORE candle series yet.";
 }
 
@@ -541,11 +577,15 @@ familyButtons.forEach(button => button.addEventListener("click", () => {
   familyButtons.forEach(item => item.classList.toggle("selected", item === button));
   renderPatternRows();
 }));
-[instrumentFilter, timeframeFilter].filter(Boolean).forEach(control => {
+[instrumentFilter].filter(Boolean).forEach(control => {
   control.addEventListener("change", () => chooseSeries().catch(error => {
     authMessage.textContent = "Could not load selected series: " + (error?.message || "Unknown error");
   }));
 });
+
+tradingStyleFilter?.addEventListener("change", () => chooseSeries().catch(error => {
+  if (authMessage) authMessage.textContent = "Could not apply trading style: " + (error?.message || "Unknown error");
+}));
 
 byId("scan-now-button")?.addEventListener("click", () => runPatternScan().catch(error => {
   setText("scanner-empty-eyebrow", "SCAN UNAVAILABLE");

@@ -15,7 +15,12 @@ from silent_pattern_ai.harmonics import detect_harmonic_patterns
 from silent_pattern_ai.institutional import detect_fair_value_gaps, detect_order_blocks
 from silent_pattern_ai.market_structure import analyze_market_structure
 from silent_pattern_ai.pattern_signal import build_evidence_meter
-from silent_pattern_ai.supabase_archive import SupabaseArchiveReader
+from silent_pattern_ai.supabase_archive import SupabaseArchiveError, SupabaseArchiveReader
+from silent_pattern_ai.trade_planning import (
+    STYLE_TIMEFRAMES,
+    build_style_trade_plan,
+    calculate_pivot_families,
+)
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
@@ -37,6 +42,7 @@ class ScanRequest(BaseModel):
     symbol: str = Field(min_length=2, max_length=32)
     timeframe: str = Field(min_length=2, max_length=8)
     limit: int = Field(default=500, ge=20, le=1000)
+    trading_style: str = Field(default="CLASSIC_INTRADAY", min_length=3, max_length=32)
 
 
 def authenticated_user(token: str) -> dict:
@@ -94,13 +100,30 @@ def scan_patterns(
     authenticated_user(token)
     reader = SupabaseArchiveReader(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, token)
     symbol = payload.symbol.strip().upper()
-    timeframe = payload.timeframe.strip().lower()
-    try:
-        archived = reader.fetch_closed_candles(symbol, timeframe, limit=payload.limit)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail="Could not read the authenticated SILENT CORE archive.") from exc
+    trading_style = payload.trading_style.strip().upper()
+    style_frames = STYLE_TIMEFRAMES.get(trading_style)
+    if style_frames is None:
+        raise HTTPException(status_code=422, detail="Unsupported trading style.")
+    timeframe = style_frames["entry"]
+    requested_frames = sorted(set(style_frames.values()) | {"1d"})
+    archives = {}
+    archive_errors = {}
+    for frame in requested_frames:
+        try:
+            archives[frame] = reader.fetch_closed_candles(symbol, frame, limit=payload.limit)
+        except ValueError as exc:
+            archive_errors[frame] = str(exc)
+        except SupabaseArchiveError:
+            archive_errors[frame] = "Could not read this timeframe from the authenticated CORE archive."
+    archived = archives.get(timeframe, [])
+    if not archived:
+        return {
+            "status": "WAIT_DATA", "symbol": symbol, "timeframe": timeframe,
+            "trading_style": trading_style, "timeframes": style_frames,
+            "candle_count": 0, "patterns": [], "market_structure": None,
+            "trade_plan": {"status": "WAIT", "reason": archive_errors.get(timeframe, "No closed candles are archived for the selected execution timeframe.")},
+            "reasons": [archive_errors.get(timeframe, "No closed candles are archived for the selected execution timeframe.")],
+        }
 
     source_pairs = {(item.provider, item.feed) for item in archived}
     if len(source_pairs) > 1:
@@ -164,6 +187,29 @@ def scan_patterns(
         })
 
     structure = analyze_market_structure(candles, as_of=as_of)
+    structures_by_timeframe = {timeframe: structure}
+    candles_by_timeframe = {timeframe: candles}
+    stale_timeframes = set()
+    for frame, rows in archives.items():
+        rows = [item for item in rows if item.candle.closed_at <= as_of]
+        archives[frame] = rows
+        if not rows:
+            continue
+        frame_sources = {(item.provider, item.feed) for item in rows}
+        if len(frame_sources) > 1:
+            archive_errors[frame] = "This timeframe mixes provider/feed sources."
+            archives[frame] = []
+            continue
+        frame_age = max(0.0, (datetime.now(UTC) - rows[-1].observed_at).total_seconds())
+        if frame_age > timeframe_seconds(frame) * 3:
+            stale_timeframes.add(frame)
+        frame_candles = tuple(item.candle for item in rows)
+        candles_by_timeframe[frame] = frame_candles
+        if len(rows) < 20:
+            continue
+        structures_by_timeframe[frame] = analyze_market_structure(
+            frame_candles, as_of=frame_candles[-1].closed_at
+        )
     for event in structure.breaks:
         patterns.append({
             "type": "STRUCTURE_BREAK", "name": event.kind,
@@ -241,15 +287,43 @@ def scan_patterns(
             "weight": 0.75 * max(0.15, 1.0 - distance / proximity_radius),
         })
 
+    daily_rows = archives.get("1d", [])
+    pivot_levels = calculate_pivot_families(daily_rows[-1].candle) if daily_rows else []
+    for level in pivot_levels:
+        price = float(level["price"])
+        distance = abs(current_price - price)
+        if distance <= proximity_radius * 2:
+            is_support = str(level["level"]).startswith("S")
+            pivot_zones.append({
+                "kind": "SUPPORT" if is_support else "RESISTANCE",
+                "family": level["family"], "level": level["level"],
+                "lower": price, "upper": price, "midpoint": price,
+                "bias": ("BULLISH" if current_price >= price else "BEARISH")
+                        if is_support else
+                        ("BEARISH" if current_price <= price else "BULLISH"),
+                "distance_fraction": distance / current_price,
+                "weight": 0.55 * max(0.1, 1.0 - distance / (proximity_radius * 2)),
+            })
+
     evidence_meter = build_evidence_meter(
-        patterns, pivot_zones, stale=stale, candle_count=len(candles),
-        validation_registry=validated_pattern_registry,
+        patterns, pivot_zones, stale=stale or bool(stale_timeframes),
+        candle_count=len(candles), validation_registry=validated_pattern_registry,
     )
     pattern_signal = evidence_meter
-    # Meter evidence is provisional. Trade plans remain withheld until
-    # confirmed structure and pivot geometry produce valid Entry/TP1/TP2/SL.
+    trade_plan = build_style_trade_plan(
+        style=trading_style, candles_by_timeframe=candles_by_timeframe,
+        structures=structures_by_timeframe, patterns=patterns,
+        pivot_levels=pivot_levels, stale_timeframes=stale_timeframes,
+    )
+    plan_attached = False
     for pattern in patterns:
-        pattern["trade_plan"] = None
+        pattern["trade_plan"] = (
+            trade_plan if not plan_attached and trade_plan.get("status") == "CONDITIONAL"
+            and pattern.get("direction") == trade_plan.get("direction")
+            and pattern.get("status") in {"CONFIRMED", "ACTIVE"} else None
+        )
+        if pattern["trade_plan"] is not None:
+            plan_attached = True
         pattern["directional_evidence"] = (
             pattern.get("status") in {"CONFIRMED", "ACTIVE", "DEVELOPING"}
             and pattern.get("direction") in {"BULLISH", "BEARISH"}
@@ -264,6 +338,15 @@ def scan_patterns(
         "status": "STALE_DATA" if stale else "ANALYZED",
         "symbol": symbol,
         "timeframe": timeframe,
+        "trading_style": trading_style,
+        "timeframes": style_frames,
+        "timeframe_status": {
+            frame: {"available": len(archives.get(frame, [])) >= 20,
+                    "candle_count": len(archives.get(frame, [])),
+                    "stale": frame in stale_timeframes,
+                    "error": archive_errors.get(frame)}
+            for frame in requested_frames
+        },
         "candle_count": len(candles),
         "provider": latest.provider,
         "feed": latest.feed,
@@ -274,6 +357,8 @@ def scan_patterns(
         "mixed_sources": False,
         "directional_meter": {**evidence_meter, "position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},
         "pivot_zones": pivot_zones,
+        "pivot_levels": pivot_levels,
+        "trade_plan": trade_plan,
         "pattern_signal": pattern_signal,
         "patterns": patterns,
         "market_structure": {
