@@ -13,7 +13,7 @@ authors = [{ name = "SILENT PATTERN AI contributors" }]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+dev = ["pytest>=8.0", "ruff>=0.6", "fastapi==0.115.12", "httpx==0.28.1"]
 talib = ["TA-Lib>=0.6.5"]
 realtime = ["supabase==2.34.2"]
 
