@@ -18,6 +18,8 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - name: Check web application JavaScript syntax
+        run: node --check web/app.js
       - name: Install project and development tools
         run: python -m pip install -e ".[dev,realtime]"
       - name: Run tests
