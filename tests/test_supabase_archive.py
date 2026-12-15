@@ -14,7 +14,7 @@ from silent_pattern_ai.supabase_archive import (
 
 def row(opened_at: str, *, volume=None, tick_volume=12, volume_source="TICK_COUNT"):
     opened = opened_at
-    opened_dt = datetime.fromisoformat(opened_at.replace("Z", "+00:00"))
+    opened_dt = datetime.fromisoformat(opened_at)
     closed = (opened_dt + timedelta(minutes=5)).isoformat().replace("+00:00", "Z")
     observed = (opened_dt + timedelta(minutes=6)).isoformat().replace("+00:00", "Z")
     return {
