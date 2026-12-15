@@ -20,6 +20,8 @@ class PriceEvidence:
     price: float
     source: str
     observed_at: datetime
+    symbol: str
+    timeframe: str
     confirmed: bool = True
 
 
@@ -52,7 +54,9 @@ def generate_trade_plan(
         raise ValueError("minimum_reward_risk must be finite and positive")
 
     reasons: list[str] = []
-    if analysis.as_of > as_of:
+    if analysis.as_of.tzinfo is None or analysis.as_of.utcoffset() is None:
+        reasons.append("Multi-timeframe analysis timestamp must be timezone-aware.")
+    elif analysis.as_of > as_of:
         reasons.append("Multi-timeframe analysis is newer than the requested cutoff.")
     if analysis.status != "ALIGNED":
         reasons.append("Multi-timeframe evidence is not fully aligned.")
@@ -73,8 +77,12 @@ def generate_trade_plan(
             continue
         if not math.isfinite(item.price) or item.price <= 0:
             reasons.append(f"{label} price must be finite and positive.")
-        if not item.source.strip():
+        if not isinstance(item.source, str) or not item.source.strip():
             reasons.append(f"{label} evidence requires a source identifier.")
+        if item.symbol != analysis.symbol:
+            reasons.append(f"{label} evidence symbol does not match the analyzed market.")
+        if not isinstance(item.timeframe, str) or not item.timeframe.strip():
+            reasons.append(f"{label} evidence requires a timeframe identifier.")
         if item.observed_at.tzinfo is None or item.observed_at.utcoffset() is None:
             reasons.append(f"{label} timestamp must be timezone-aware.")
         elif item.observed_at > as_of:
