@@ -2,8 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-import silent_pattern_ai.models as models
-import silent_pattern_ai.multi_timeframe as mtf
+from silent_pattern_ai import models, multi_timeframe as mtf
 
 
 DURATIONS = {"1d": 86400, "4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
