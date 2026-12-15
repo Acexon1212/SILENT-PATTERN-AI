@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -45,7 +44,7 @@ class LivePatternScanner:
     """Maintain one causal candle history per symbol/timeframe and emit new evidence."""
 
     def __init__(self, registry: DetectorRegistry, *, max_history: int = 500) -> None:
-        if isinstance(max_history, bool) or max_history < 3:
+        if isinstance(max_history, bool) or not isinstance(max_history, int) or max_history < 3:
             raise ValueError("max_history must be an integer of at least three")
         self.registry = registry
         self.max_history = max_history
@@ -187,12 +186,17 @@ class LivePatternScanner:
         for detector_id in detector_ids:
             detector = self.registry.get(detector_id)
             try:
-                found = detector.detect(context)
+                found = tuple(detector.detect(context))
             except Exception as exc:
                 issues.append(DetectorIssue(detector_id, type(exc).__name__, str(exc)[:240]))
                 continue
 
             for pattern in found:
+                if not isinstance(pattern, PatternEvidence):
+                    issues.append(
+                        DetectorIssue(detector_id, "InvalidEvidence", "Detector returned a non-evidence item.")
+                    )
+                    continue
                 issue = self._validate_evidence(pattern, detector_id, detector.version, context)
                 if issue is not None:
                     issues.append(issue)
