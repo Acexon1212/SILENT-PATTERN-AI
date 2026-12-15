@@ -8,8 +8,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from math import isfinite
 
-from .models import Candle
 from .market_structure import MarketStructureResult
+from .models import Candle
 
 
 STYLE_TIMEFRAMES = {
@@ -141,7 +141,7 @@ def build_style_trade_plan(
                           if str(p["level"]).startswith("R") and float(p["price"]) > current})
         targets += sorted({s.price for s in entry_structure.swings
                            if s.kind == "HIGH" and s.price > current})
-        targets = sorted(set(v for v in targets if v > current))
+        targets = sorted({v for v in targets if v > current})
         ordered = [v for v in targets if (v - current) / risk >= 1.0]
     else:
         nearby_pivot_resistances = [
