@@ -26,3 +26,16 @@
 
 ## Next Phase 6 slices
 Breaker blocks, mitigation-block classification, premium/discount ranges, liquidity pools, Fibonacci/harmonic patterns and optional volume-aware evidence remain pending. Each needs an explicit causal definition and independent tests before integration.
+
+
+## Additional detector families added
+
+See `INSTITUTIONAL_ZONES_RESEARCH.md` for breaker-block, mitigation-block, premium/discount and liquidity-pool heuristics.
+
+### Fibonacci retracement
+Native retracement levels (0.236, 0.382, 0.500, 0.618 and 0.786 by default) are calculated from the latest confirmed swing high/low. The anchor timestamps and direction are retained. These are reference levels only, not standalone support/resistance guarantees.
+
+### Harmonic pattern: Gartley
+A first strict XABCD Gartley detector is implemented using confirmed alternating swing pivots. It checks AB/XA near 0.618, BC/AB within the configured 0.382–0.886 band, CD/BC within 1.272–1.618, and AD/XA near 0.786. Ratio tolerance is explicit and configurable. The pattern is only available after all five pivots are confirmed by `as_of`.
+
+Only the Gartley family is implemented in this slice. Bat, Butterfly, Crab, Shark and Cypher families remain pending. Ratio matches are geometry labels, not predictive evidence.
