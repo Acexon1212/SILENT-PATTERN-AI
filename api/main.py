@@ -15,8 +15,12 @@ from silent_pattern_ai.harmonics import detect_harmonic_patterns
 from silent_pattern_ai.institutional import detect_fair_value_gaps, detect_order_blocks
 from silent_pattern_ai.market_structure import analyze_market_structure
 from silent_pattern_ai.pattern_signal import build_evidence_meter
-from silent_pattern_ai.supabase_archive import SupabaseArchiveReader
-from silent_pattern_ai.trade_planning import STYLE_TIMEFRAMES, build_style_trade_plan, calculate_pivot_families
+from silent_pattern_ai.supabase_archive import SupabaseArchiveError, SupabaseArchiveReader
+from silent_pattern_ai.trade_planning import (
+    STYLE_TIMEFRAMES,
+    build_style_trade_plan,
+    calculate_pivot_families,
+)
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
@@ -109,7 +113,7 @@ def scan_patterns(
             archives[frame] = reader.fetch_closed_candles(symbol, frame, limit=payload.limit)
         except ValueError as exc:
             archive_errors[frame] = str(exc)
-        except Exception:
+        except SupabaseArchiveError:
             archive_errors[frame] = "Could not read this timeframe from the authenticated CORE archive."
     archived = archives.get(timeframe, [])
     if not archived:
