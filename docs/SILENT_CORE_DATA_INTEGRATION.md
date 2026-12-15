@@ -83,3 +83,43 @@ SILENT CORE currently has a browser IndexedDB candle cache. That cache is scoped
 - Live analysis and stored historical replay use the same normalized candle model.
 - Strategy backtesting consumes stored candles through a separate historical interface and is not coupled to live signal execution.
 - No unsupported claims about real-time feed coverage or historical completeness.
+
+
+## Follow-up source and shared-backend inspection
+
+A second source pass confirmed the following details:
+
+- `src/research/analysis-bridge.ts` is not a market-data bridge. It only attaches a completed EMA research result to Live Analysis when the active symbol and interval match.
+- `MultiProviderFeed` exposes `getBars`, `getClosedBars`, `subscribeBars`, `subscribeQuote` and feed-status subscriptions inside SILENT CORE. This is the correct source to adapt; do not create a second BiQuote connection in SILENT-PATTERN-AI.
+- BiQuote's current candle mapper returns `time/open/high/low/close`; it does not map volume into the chart Bar. Volume must therefore be treated as unavailable by the bridge until the provider payload and mapper are explicitly extended and verified.
+- The historical REST path filters rows whose `isOpen` field is true before returning closed bars. The realtime SignalR candle listener currently maps and forwards a candle without preserving an explicit final/closed flag. A live update must remain provisional unless closure is authoritatively established; the adapter must not infer confirmation from an unverified chart callback.
+- The repository has no Supabase client dependency or Supabase application integration at present.
+
+### Shared backend candidate checked
+
+The connected Supabase project named `silent-core` is healthy. Its current public schema contains only the RLS-enabled `profiles` table; its migration history contains the profile/auth-trigger migration; and its only deployed Edge Function is `delete-account`. There is no candle archive table or market-feed bridge function yet.
+
+Because the two GitHub Pages applications have different origins, their browser IndexedDB databases and BroadcastChannel namespaces are isolated. The technically viable shared-origin-independent route is a deliberately secured shared backend. Supabase is an available candidate, not yet an implemented or authorized data path.
+
+### Recommended bridge shape
+
+Subject to final implementation review:
+
+1. Both applications use the same Supabase project and authenticated user identity. Never put a service-role or secret key in either browser application.
+2. SILENT CORE adapts its existing `MultiProviderFeed`; it does not reconnect to BiQuote independently.
+3. A durable candle table stores normalized, provenance-tagged candle snapshots with a uniqueness key across owner, provider, symbol, interval and candle-open timestamp. Closed candles are retained for replay; forming candles are not labelled confirmed.
+4. A private Realtime Broadcast channel carries low-latency candle updates and feed-health changes. Authorization is enforced with RLS on `realtime.messages`; public unauthenticated channels are not the default.
+5. SILENT-PATTERN-AI consumes the same normalized contract, loads recent closed candles from the archive, subscribes to live updates, and detects gaps/reconnects against persisted history.
+6. Volume remains nullable/unknown until verified. Source close time, receipt time, provider identity and explicit closure evidence remain separate fields.
+
+Before implementation, verify the current Supabase Realtime and API-key guidance. Add narrowly scoped RLS policies, test access using the real authenticated client roles, and confirm that no privileged key enters the frontend bundle. Do not create a public write policy just to make the bridge work.
+
+### Bridge acceptance gates
+
+- A real SILENT CORE feed event is published through the supported adapter.
+- A separately loaded SILENT-PATTERN-AI client receives it across the two origins.
+- Closed-candle status is established from provider evidence or an authoritative closed-bars read, not guessed from time alone.
+- The same candle is persisted idempotently and can be fetched after reload.
+- Private-channel and table access are denied to unauthenticated or unrelated users.
+- No secret/service-role key is present in either static frontend.
+- Volume is explicitly null/unavailable unless the actual source supplies it.
