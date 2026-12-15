@@ -52,6 +52,7 @@ class FakeChannel:
         self.topic = topic
         self.config = config
         self.callback = None
+        self.status_callback = None
         self.event_name = None
         self.unsubscribed = False
 
@@ -60,7 +61,10 @@ class FakeChannel:
         self.callback = callback
         return self
 
-    async def subscribe(self):
+    async def subscribe(self, callback=None):
+        self.status_callback = callback
+        if callback is not None:
+            callback("SUBSCRIBED", None)
         return self
 
     async def unsubscribe(self):
