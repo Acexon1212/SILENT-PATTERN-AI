@@ -107,11 +107,16 @@ class SupabaseRealtimeArchiveWatcher:
                 def on_broadcast(_payload: object, event: asyncio.Event = wake) -> None:
                     event.set()
 
-                def on_subscribe(status: object, _error: object = None) -> None:
+                def on_subscribe(
+                    status: object,
+                    _error: object = None,
+                    lost_event: asyncio.Event = connection_lost,
+                    wake_event: asyncio.Event = wake,
+                ) -> None:
                     normalized_status = str(getattr(status, "value", status)).upper()
                     if not normalized_status.endswith("SUBSCRIBED"):
-                        connection_lost.set()
-                        wake.set()
+                        lost_event.set()
+                        wake_event.set()
 
                 channel.on_broadcast("candles_archived", on_broadcast)
                 await channel.subscribe(on_subscribe)
