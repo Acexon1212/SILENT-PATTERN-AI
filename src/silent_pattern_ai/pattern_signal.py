@@ -210,7 +210,7 @@ def build_evidence_meter(
                     for bias, (_, weight) in nearest.items())
 
     net = pattern_net + pivot_net
-    score = max(-100.0, min(100.0, net * 40.0))
+    score = max(-100.0, min(100.0, net * 30.0))
     if score >= 70:
         position = "STRONG BUY"
     elif score >= 30:
