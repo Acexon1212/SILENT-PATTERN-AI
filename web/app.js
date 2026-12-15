@@ -330,8 +330,11 @@ function renderPatternTradePlan(pattern) {
       const item = document.createElement("span");
       const state = states[frame];
       item.className = "plan-context-item " + (state?.available && !state?.stale ? "ready" : "waiting");
-      item.textContent = role.toUpperCase() + " · " + frame + " · " +
-        (state?.stale ? "STALE" : state?.available ? "READY" : "MISSING");
+      const availability = state?.stale ? "STALE" : state?.available ? "READY" : "MISSING";
+      const direction = state?.direction && state.direction !== "UNKNOWN" ? " · " + state.direction : "";
+      const hits = Number(state?.pattern_count || 0);
+      item.textContent = role.toUpperCase() + " · " + frame + " · " + availability +
+        direction + " · " + hits + " candle patterns";
       mtfNode.appendChild(item);
     }
     if (!Object.keys(frames).length) mtfNode.textContent = "Run a scan to inspect timeframe alignment.";
@@ -457,6 +460,14 @@ function renderPatternRows() {
     }
   }
   setText("scanner-count", visible.length + " DETECTIONS · " + latestPatterns.length + " TOTAL");
+  const confirmed = latestPatterns.filter(item => item.status === "CONFIRMED" || item.status === "ACTIVE").length;
+  const developing = latestPatterns.filter(item => item.status === "DEVELOPING").length;
+  const invalidated = latestPatterns.filter(item => item.status === "INVALIDATED").length;
+  setText("live-pattern-count", String(latestPatterns.length));
+  setText("confirmed-pattern-count", String(confirmed));
+  setText("developing-pattern-count", String(developing));
+  setText("invalidated-pattern-count", String(invalidated));
+  setText("live-pattern-caption", activeSeries ? activeSeries.symbol + " · latest scan" : "Awaiting verified candles");
 }
 
 async function runPatternScan() {
