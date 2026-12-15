@@ -18,9 +18,9 @@
 .meter-buy{background:#4b9e91}
 .meter-strong-buy{background:#45c58d;border-radius:0 20px 20px 0}
 .meter-needle{position:absolute;left:var(--meter-position);top:-5px;width:3px;height:27px;border-radius:3px;background:#f3fbff;box-shadow:0 0 9px #b8f8ff;transform:translateX(-50%);transition:left .9s cubic-bezier(.2,.8,.2,1)}
-.direction-meter:not(.meter-reading-wait) .meter-needle{animation:meter-shiver .42s ease-in-out infinite alternate}
+ .direction-meter:not(.meter-reading-wait) .meter-needle{animation:meter-shiver .19s linear infinite;filter:drop-shadow(0 0 4px #b8f8ff)}
 .direction-meter.meter-reading-wait .meter-needle{opacity:.45;animation:none}
-@keyframes meter-shiver{from{margin-left:-1.4px}to{margin-left:1.4px}}
+@keyframes meter-shiver{0%{margin-left:-3.5px}25%{margin-left:2.8px}50%{margin-left:-2.8px}75%{margin-left:3.5px}100%{margin-left:-1.8px}}
 .direction-meter-labels{display:flex;justify-content:space-between;gap:4px;margin-top:13px;color:#8392a5;font:8px 'DM Mono',monospace}
 .direction-meter-state{display:grid;gap:6px;margin-top:14px}
 .direction-meter-state strong{font-size:12px;letter-spacing:.3px}
