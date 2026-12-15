@@ -19,8 +19,8 @@ from silent_pattern_ai.supabase_archive import SupabaseArchiveError, SupabaseArc
 from silent_pattern_ai.trade_planning import (
     STYLE_TIMEFRAMES,
     build_style_trade_plan,
-    calculate_pivot_families,
     calculate_market_context,
+    calculate_pivot_families,
 )
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
