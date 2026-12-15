@@ -132,3 +132,18 @@ Controlled unit tests verify mechanics and no-lookahead boundaries only; they ar
 real-market performance evidence. The module does not generate entries, stops, targets,
 probabilities, or trade recommendations. Phase 5 remains IN PROGRESS until CI passes
 and the implementation receives a complete regression review.
+
+
+## Phase 5 — Market-structure detection (COMPLETE)
+
+The market-structure implementation and its controlled regression suite are committed. GitHub Actions run #92 succeeded on commit 6826bc66350f64128c0c73cb6de64d73682e2c02. The suite previously reported 82 passing tests and Ruff clean. This verifies implementation mechanics and causality fixtures, not real-market predictive accuracy or profitability.
+
+## Phase 6 — Institutional pattern detection (IN PROGRESS)
+
+First vertical slice committed:
+- Fair Value Gaps: three-candle wick-gap detection; closed-third-candle confirmation; subsequent closed-candle touch/fill tracking.
+- Order Blocks: bounded nearest-opposite-candle heuristic preceding a directional displacement candle; explicit ATR threshold; later mitigation/invalidation tracking.
+- Shared validation rejects forming/future candles, mixed series, invalid OHLCV and non-chronological/overlapping input.
+- Added independent tests and method/limitation documentation.
+
+The definitions are intentionally explicit heuristics, not claims of a universal ICT/SMC definition. Controlled fixtures do not establish real-market effectiveness. Breaker blocks, mitigation blocks, premium/discount, liquidity pools, Fibonacci/harmonic patterns and volume-aware evidence remain pending. Phase 6 remains IN PROGRESS until the new CI run passes and regression review is complete.
