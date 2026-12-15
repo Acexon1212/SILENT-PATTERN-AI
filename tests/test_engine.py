@@ -123,8 +123,7 @@ def test_risk_gate_caps_entry_size_and_requires_stop():
     )
     order = result.orders[0]
     assert order.status is OrderStatus.FILLED
-    assert order.quantity < 100.0
-    assert order.quantity == pytest.approx(100.0)  # 1% risk / 1 price unit at the next open
+    assert order.quantity == pytest.approx(50.0)  # 1% risk / 2 price units at the next open
     assert result.final_position_units == order.quantity
 
 
