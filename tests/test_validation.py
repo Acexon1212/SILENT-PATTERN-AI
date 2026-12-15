@@ -1,3 +1,4 @@
+from itertools import pairwise
 from math import isclose
 
 import pytest
@@ -33,7 +34,7 @@ def test_expanding_walk_forward_folds_are_ordered_and_disjoint():
     assert folds[0].train_end == 10
     assert folds[0].test_start == 12
     assert folds[0].test_end == 17
-    for previous, current in zip(folds, folds[1:]):
+    for previous, current in pairwise(folds):
         assert current.train_end > previous.train_end
         assert current.test_start >= previous.test_end
         assert current.train_end + current.embargo_bars == current.test_start
