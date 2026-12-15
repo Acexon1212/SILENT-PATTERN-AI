@@ -72,6 +72,6 @@ Added `src/silent_pattern_ai/pivot_points.py` and `tests/test_pivot_points.py`:
 - Source symbol/timeframe/open/close timestamps are retained in the result.
 - Trade-plan geometry helper selects two valid targets and calculates risk/reward; it does not generate a trade signal or fabricate levels.
 
-QuanTAlib's Python wrappers return only the central PP series for the audited pivot methods, while its C# classes expose full support/resistance outputs. It is therefore retained as a formula reference, not added as a runtime dependency. Formula implementation and tests are committed; GitHub Actions verification is pending.
+QuanTAlib's Python wrappers return only the central PP series for the audited pivot methods, while its C# classes expose full support/resistance outputs. It is therefore retained as a formula reference, not added as a runtime dependency. Formula implementation and tests are committed; GitHub Actions run #58 passed (54 tests; Ruff clean).
 
 Still outstanding: calendar-session construction for D1/W1 pivots, instrument-specific session/timezone rules, multi-timeframe aggregation/alignment, market-structure-derived entry/SL/TP candidates, and integration with actual SILENT CORE closed candles. The calculator must receive the previous completed session candle, not a forming bar or an arbitrary lower-timeframe bar.
