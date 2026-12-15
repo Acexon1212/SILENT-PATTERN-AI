@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
 const SUPABASE_URL = "https://ddnwyshgthkfebirzxop.supabase.co";
+const PATTERN_API_URL = "https://silent-pattern-ai-api.onrender.com";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Ww61TCF49IMpi5DIg4HqMw_olukHCn8";
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -41,6 +42,8 @@ let archiveChannel = null;
 let activeSeries = null;
 let seriesIndex = [];
 let latestCandles = [];
+let latestPatterns = [];
+let activeScan = null;
 let realtimeReady = false;
 
 function setConnectionState(state, detail = "") {
