@@ -1,5 +1,7 @@
 from dataclasses import replace
+
 import pytest
+
 from silent_pattern_ai.backtesting import CostModel
 from silent_pattern_ai.risk import RiskPolicy, RiskState, RiskStatus, TradeSide, evaluate_risk
 
@@ -7,8 +9,8 @@ def state(**changes):
     return replace(RiskState("2026-12-15-WAT", 10_000, 10_000, 0), **changes)
 
 def assess(**kwargs):
-    values = dict(policy=RiskPolicy(), state=state(), session_id="2026-12-15-WAT",
-                  side=TradeSide.LONG, entry_price=100.0, stop_price=98.0)
+    values = {"policy": RiskPolicy(), "state": state(), "session_id": "2026-12-15-WAT",
+              "side": TradeSide.LONG, "entry_price": 100.0, "stop_price": 98.0}
     values.update(kwargs)
     return evaluate_risk(**values)
 
