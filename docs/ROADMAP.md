@@ -213,3 +213,8 @@ Phase 7 must remain independent of strategy backtesting and must not generate en
 Added `src/silent_pattern_ai/multi_timeframe.py` and `tests/test_multi_timeframe.py`. The first slice independently analyzes D1, 4H, 1H, 15M and 5M closed-candle structure, records per-timeframe readiness/bias/latest close, derives the D1/4H/1H higher-timeframe bias, and returns WAIT for missing, short, neutral or conflicting evidence. 1M/2M remain opt-in only when reliable source coverage exists.
 
 The engine does not assume a fixed stale-data threshold or instrument session calendar, and it does not create trade plans. See `docs/MULTI_TIMEFRAME_RESEARCH.md`. This slice remains subject to CI verification and will be expanded with source coverage, session alignment and richer pattern evidence.
+
+
+### Phase 7 — five-state directional meter (implementation added; CI pending)
+
+Added a weighted directional gauge to the multi-timeframe result: STRONG_SELL, SELL, NEUTRAL, BUY and STRONG_BUY. Scores range from -100 to +100; D1/4H/1H receive more weight than 15M/5M. The gauge may move as new closed-candle evidence arrives; it is not a probability or prediction. Coverage is reported separately, and missing/short frames keep overall readiness at WAIT even when the available evidence produces a directional label. Controlled tests now cover score, conflict and coverage. Provider provenance, session coverage, gap counts and freshness remain to be implemented with explicit caller-supplied calendars/metadata.
