@@ -1,8 +1,8 @@
+import sys
 from importlib import import_module
+from pathlib import Path
 
 from fastapi.testclient import TestClient
-from pathlib import Path
-import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
 api_main = import_module("main")
