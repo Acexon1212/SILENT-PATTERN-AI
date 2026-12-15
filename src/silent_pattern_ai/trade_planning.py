@@ -102,6 +102,22 @@ def build_style_trade_plan(
         return {"status": "WAIT", "reason": "Execution timeframe has no confirmed structural swings.",
                 "timeframes": config, "mtf": {"bias": bias, "structure": structure},
                 "pivot_levels": list(pivot_levels)}
+    recent_highs = [s.price for s in entry_structure.swings if s.kind == "HIGH"][-4:]
+    recent_lows = [s.price for s in entry_structure.swings if s.kind == "LOW"][-4:]
+    if not recent_highs or not recent_lows:
+        return {"status": "WAIT", "reason": "Premium/discount needs confirmed swing highs and lows.",
+                "timeframes": config, "mtf": {"bias": bias, "structure": structure}}
+    dealing_high = max(recent_highs)
+    dealing_low = min(recent_lows)
+    equilibrium = (dealing_high + dealing_low) / 2
+    location = "DISCOUNT" if current <= equilibrium else "PREMIUM"
+    if (bias == "BULLISH" and location != "DISCOUNT") or (
+        bias == "BEARISH" and location != "PREMIUM"
+    ):
+        return {"status": "WAIT", "reason": "Price is not in the directional premium/discount half of the confirmed dealing range.",
+                "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+                "premium_discount": {"location": location, "equilibrium": equilibrium,
+                                     "high": dealing_high, "low": dealing_low}}
     if bias == "BULLISH":
         nearby_pivot_supports = [
             float(p["price"]) for p in pivot_levels
@@ -168,5 +184,7 @@ def build_style_trade_plan(
         "mtf": {"bias": bias, "structure": structure, "entry": bias},
         "entry_pattern": candidates[0].get("name"),
         "pivot_families": sorted({str(p["family"]) for p in pivot_levels}),
+        "premium_discount": {"location": location, "equilibrium": equilibrium,
+                             "high": dealing_high, "low": dealing_low},
         "note": "Conditional research levels from confirmed archive structure and prior completed daily pivots; not orders.",
     }
