@@ -4,6 +4,7 @@ import pytest
 
 from silent_pattern_ai import models
 from silent_pattern_ai import multi_timeframe as mtf
+from silent_pattern_ai.coverage import CandleSource, assess_series_coverage
 
 
 DURATIONS = {"1d": 86400, "4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
@@ -107,3 +108,49 @@ def test_rejects_future_candle_and_mismatched_timeframe_key():
 def test_requires_timezone_aware_as_of():
     with pytest.raises(ValueError, match="timezone-aware"):
         mtf.analyze_multi_timeframe({}, as_of=datetime(2026, 1, 10))
+
+def test_coverage_reports_are_attached_and_stale_frames_force_wait():
+    as_of = datetime(2026, 1, 10, tzinfo=UTC)
+    data = all_series(as_of)
+    intervals = {"1d": 86400, "4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
+    reports = {
+        timeframe: assess_series_coverage(
+            candles, source=CandleSource("BiQuote", "REST", as_of, "caller-calendar-v1"),
+            as_of=as_of, expected_interval=timedelta(seconds=intervals[timeframe]),
+            maximum_age=timedelta(seconds=intervals[timeframe] * 2),
+        ) for timeframe, candles in data.items()
+    }
+    result = mtf.analyze_multi_timeframe(data, as_of=as_of, coverage_by_timeframe=reports)
+    assert result.status == "ALIGNED"
+    assert result.timeframes[0].provider == "BiQuote"
+    assert result.timeframes[0].coverage_status == "READY"
+    assert result.timeframes[0].freshness == "FRESH"
+    stale = dict(reports)
+    stale["5m"] = assess_series_coverage(
+        data["5m"], source=CandleSource("BiQuote", "REST", as_of, "caller-calendar-v1"),
+        as_of=as_of + timedelta(minutes=30), expected_interval=timedelta(minutes=5),
+        maximum_age=timedelta(minutes=10),
+    )
+    result = mtf.analyze_multi_timeframe(data, as_of=as_of, coverage_by_timeframe=stale)
+    assert result.status == "WAIT"
+    assert next(item for item in result.timeframes if item.timeframe == "5m").status == "STALE"
+
+
+def test_confirmed_pattern_evidence_is_exposed_but_not_used_as_extra_meter_vote():
+    as_of = datetime(2026, 1, 10, tzinfo=UTC)
+    data = all_series(as_of)
+    baseline = mtf.analyze_multi_timeframe(data, as_of=as_of)
+    confirmed = models.PatternEvidence(
+        "BULLISH_FVG", "fvg.detector", "1.0", "BTCUSDT", "1h",
+        models.SignalStatus.CONFIRMED, as_of, evidence=("three-candle gap",),
+    )
+    developing = models.PatternEvidence(
+        "BULLISH_GARTLEY", "harmonic.detector", "1.0", "BTCUSDT", "1h",
+        models.SignalStatus.DEVELOPING, as_of,
+    )
+    result = mtf.analyze_multi_timeframe(
+        data, as_of=as_of, pattern_evidence_by_timeframe={"1h": (confirmed, developing, confirmed)},
+    )
+    hourly = next(item for item in result.timeframes if item.timeframe == "1h")
+    assert hourly.confirmed_patterns == ("BULLISH_FVG",)
+    assert result.directional_meter.score == baseline.directional_meter.score
