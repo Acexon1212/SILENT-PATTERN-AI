@@ -1,9 +1,11 @@
 from datetime import UTC, datetime, timedelta
 
+from silent_pattern_ai.market_structure import analyze_market_structure
 from silent_pattern_ai.models import Candle
 from silent_pattern_ai.trade_planning import (
     STYLE_TIMEFRAMES,
     build_style_trade_plan,
+    calculate_market_context,
     calculate_pivot_families,
 )
 
@@ -54,3 +56,26 @@ def test_unknown_trading_style_is_rejected_as_wait():
         structures={}, patterns=[], pivot_levels=[],
     )
     assert result["status"] == "WAIT"
+
+
+def test_market_context_labels_volume_and_cvd_as_candle_proxies():
+    start = datetime(2026, 12, 15, tzinfo=UTC)
+    candles = []
+    for index in range(40):
+        price = 1.10 + index * 0.001
+        opened = start + timedelta(minutes=index)
+        candles.append(Candle(
+            symbol="EURUSD", timeframe="1m",
+            opened_at=opened, closed_at=opened + timedelta(minutes=1),
+            open=price, high=price + 0.0015, low=price - 0.0005,
+            close=price + 0.001, volume=100 + index,
+            volume_source="PROVIDER_REPORTED",
+        ))
+    structure = analyze_market_structure(candles, as_of=candles[-1].closed_at)
+    context = calculate_market_context(candles, structure)
+    assert context["adx"] >= 0
+    assert context["dmi_bias"] == "BULLISH"
+    assert context["flow"]["status"] == "AVAILABLE"
+    assert context["flow"]["poc"] > 0
+    assert context["flow"]["cvd_is_true_orderflow"] is False
+    assert context["flow"]["cvd_proxy"] > 0

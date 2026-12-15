@@ -6,6 +6,7 @@ claim strategy profitability and never authorizes order execution.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import pairwise
 from math import isfinite
 
 from .market_structure import MarketStructureResult
@@ -186,4 +187,119 @@ def build_style_trade_plan(
         "premium_discount": {"location": location, "equilibrium": equilibrium,
                              "high": dealing_high, "low": dealing_low},
         "note": "Conditional research levels from confirmed archive structure and prior completed daily pivots; not orders.",
+    }
+
+
+def calculate_market_context(
+    candles: Sequence[Candle],
+    structure: MarketStructureResult,
+    *,
+    bins: int = 24,
+    period: int = 14,
+) -> dict[str, object]:
+    """Calculate non-authorizing ADX/DMI and candle-volume context proxies."""
+    if len(candles) < period + 2:
+        return {"status": "WAIT", "reason": "Insufficient closed candles for ADX/DMI context."}
+    true_ranges: list[float] = []
+    plus_dm: list[float] = []
+    minus_dm: list[float] = []
+    for previous, current in pairwise(candles):
+        up = current.high - previous.high
+        down = previous.low - current.low
+        plus_dm.append(up if up > down and up > 0 else 0.0)
+        minus_dm.append(down if down > up and down > 0 else 0.0)
+        true_ranges.append(max(
+            current.high - current.low,
+            abs(current.high - previous.close),
+            abs(current.low - previous.close),
+        ))
+    tr = sum(true_ranges[-period:]) / period
+    plus = sum(plus_dm[-period:]) / period
+    minus = sum(minus_dm[-period:]) / period
+    plus_di = 100 * plus / tr if tr else 0.0
+    minus_di = 100 * minus / tr if tr else 0.0
+    dx_values: list[float] = []
+    for end in range(period, len(candles)):
+        start = end - period
+        local_tr = sum(true_ranges[start:end])
+        local_plus = sum(plus_dm[start:end])
+        local_minus = sum(minus_dm[start:end])
+        pdi = 100 * local_plus / local_tr if local_tr else 0.0
+        mdi = 100 * local_minus / local_tr if local_tr else 0.0
+        denominator = pdi + mdi
+        dx_values.append(100 * abs(pdi - mdi) / denominator if denominator else 0.0)
+    adx = sum(dx_values[-period:]) / min(period, len(dx_values)) if dx_values else 0.0
+
+    volume_rows = []
+    for candle in candles:
+        volume = candle.volume if candle.volume is not None else candle.tick_volume
+        if volume is not None and volume > 0:
+            volume_rows.append((candle, volume))
+    flow: dict[str, object] = {
+        "status": "AVAILABLE" if volume_rows else "UNAVAILABLE",
+        "volume_profile_method": "CANDLE_TYPICAL_PRICE_PROXY",
+        "cvd_method": "CANDLE_BODY_DIRECTIONAL_VOLUME_PROXY",
+        "cvd_is_true_orderflow": False,
+        "anchored_vwap_method": "CONFIRMED_SWING_ANCHOR",
+    }
+    if volume_rows:
+        low = min(row.low for row, _ in volume_rows)
+        high = max(row.high for row, _ in volume_rows)
+        width = max((high - low) / max(bins, 1), 1e-12)
+        profile = [0.0] * max(bins, 1)
+        cvd = 0.0
+        total = 0.0
+        for candle, volume in volume_rows:
+            typical = (candle.high + candle.low + candle.close) / 3
+            index = min(len(profile) - 1, max(0, int((typical - low) / width)))
+            profile[index] += volume
+            total += volume
+            if candle.close > candle.open:
+                cvd += volume
+            elif candle.close < candle.open:
+                cvd -= volume
+        poc_index = max(range(len(profile)), key=profile.__getitem__)
+        flow.update({
+            "volume_total": total,
+            "poc": low + (poc_index + 0.5) * width,
+            "cvd_proxy": cvd,
+            "cvd_proxy_percent": 100 * cvd / total if total else 0.0,
+            "volume_source": sorted({
+                row.volume_source or ("PROVIDER_REPORTED" if row.volume is not None else "TICK_COUNT")
+                for row, _ in volume_rows
+            }),
+        })
+        anchor_kind = "LOW" if structure.regime == "BULLISH" else "HIGH"
+        anchors = [point for point in structure.swings if point.kind == anchor_kind]
+        if anchors:
+            anchor = anchors[-1]
+            start = anchor.pivot_index
+            weighted = [
+                (row.high + row.low + row.close) / 3 * volume
+                for index, (row, volume) in enumerate(volume_rows)
+                if candles.index(row) >= start
+            ]
+            anchor_volume = [
+                volume for row, volume in volume_rows if candles.index(row) >= start
+            ]
+            denominator = sum(anchor_volume)
+            flow["anchored_vwap"] = sum(weighted) / denominator if denominator else None
+            flow["anchor_kind"] = anchor_kind
+            flow["anchor_time"] = anchor.pivot_opened_at.isoformat()
+        else:
+            flow["anchored_vwap"] = None
+    else:
+        flow["reason"] = "Provider volume or tick volume is unavailable; no volume profile, CVD proxy or anchored VWAP was fabricated."
+    return {
+        "adx": round(adx, 2),
+        "plus_di": round(plus_di, 2),
+        "minus_di": round(minus_di, 2),
+        "dmi_bias": "BULLISH" if plus_di > minus_di else "BEARISH" if minus_di > plus_di else "NEUTRAL",
+        "trend_strength_context_only": "STRONGER" if adx >= 25 else "WEAK_OR_RANGE",
+        "flow": flow,
+        "limitations": [
+            "ADX/DMI are context only and do not authorize entries.",
+            "CVD is a candle-body directional-volume proxy, not exchange trade-level delta.",
+            "POC is a candle typical-price volume proxy, not tick-level volume-at-price.",
+        ],
     }

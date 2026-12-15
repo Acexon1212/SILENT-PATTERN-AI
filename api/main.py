@@ -19,6 +19,7 @@ from silent_pattern_ai.supabase_archive import SupabaseArchiveError, SupabaseArc
 from silent_pattern_ai.trade_planning import (
     STYLE_TIMEFRAMES,
     build_style_trade_plan,
+    calculate_market_context,
     calculate_pivot_families,
 )
 
@@ -310,6 +311,7 @@ def scan_patterns(
         candle_count=len(candles), validation_registry=validated_pattern_registry,
     )
     pattern_signal = evidence_meter
+    market_context = calculate_market_context(candles, structure)
     trade_plan = build_style_trade_plan(
         style=trading_style, candles_by_timeframe=candles_by_timeframe,
         structures=structures_by_timeframe, patterns=patterns,
@@ -358,6 +360,7 @@ def scan_patterns(
         "directional_meter": {**evidence_meter, "position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},
         "pivot_zones": pivot_zones,
         "pivot_levels": pivot_levels,
+        "market_context": market_context,
         "trade_plan": trade_plan,
         "pattern_signal": pattern_signal,
         "patterns": patterns,
