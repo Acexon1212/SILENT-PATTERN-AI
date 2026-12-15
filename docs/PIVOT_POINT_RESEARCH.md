@@ -1,6 +1,6 @@
 # Pivot-point and multi-timeframe research
 
-**Status:** Research complete; candidate registered for evaluation. No pivot code or trading logic has been integrated yet.
+**Status:** Formula/API audit completed; native pivot calculator and geometry helper implemented. Timeframe/session selection and live-data integration remain pending.
 
 ## Question
 
@@ -81,3 +81,24 @@ No pivot level is itself a buy/sell signal. A touch, cross, or confluence score 
 ## Decision
 
 Evaluate QuanTAlib as the pivot formula library. Implement SILENT-PATTERN-AI's multi-timeframe confluence and trade-plan logic in its own native module so it remains compatible with SILENT CORE's data contract and does not inherit a broker execution dependency. Do not integrate mtdata-mcp as a runtime dependency.
+
+
+## Implementation status: native pivot calculator
+
+Implemented in `src/silent_pattern_ai/pivot_points.py`:
+
+- Classic PP/R1-R3/S1-S3.
+- Fibonacci PP/R1-R3/S1-S3.
+- Camarilla PP/R1-R4/S1-S4, using the audited QuanTAlib constants.
+- Woodie PP/R1-R3/S1-S3.
+- DeMark PP/R1/S1, including bullish, bearish and equal open/close branches.
+- Source-candle timestamp provenance and an explicit timezone-aware `as_of` cutoff. A candle closing after `as_of` is rejected.
+- Trade-plan geometry helper selects the two nearest valid target levels and calculates risk/reward, but does not invent or discover entry, stop, or target levels.
+
+Unit tests are in `tests/test_pivot_points.py`. These are formula and geometry tests only; they do not test market effectiveness, multi-timeframe alignment, session construction, or live SILENT CORE data.
+
+### Important integration boundary
+
+The calculator receives a source candle. It does not yet aggregate raw intraday bars into completed daily/weekly sessions or decide which session applies to each instrument. That requires a separate, explicit market-session calendar and the SILENT CORE bridge. Daily pivots must use the previous completed daily session; weekly pivots must use the previous completed week. A generic previous 1H/4H bar must never be silently substituted for a daily/weekly session candle.
+
+The trade-plan helper is a geometry validator only. The eventual signal engine must source entry triggers, invalidation stops and target candidates from closed-candle market structure and validated pivot/S/R confluence. If fewer than two valid targets or no valid stop exists, it returns no plan / WAIT.
