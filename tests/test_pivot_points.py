@@ -1,0 +1,154 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from silent_pattern_ai.models import Candle
+from silent_pattern_ai.pivot_points import (
+    PivotMethod,
+    build_trade_plan,
+    calculate_pivot_levels,
+)
+
+
+def source_candle(
+    *,
+    opened: datetime | None = None,
+    closed: datetime | None = None,
+    open_price: float = 100,
+    high: float = 110,
+    low: float = 90,
+    close: float = 100,
+) -> Candle:
+    opened = opened or datetime(2026, 1, 1, tzinfo=UTC)
+    closed = closed or opened + timedelta(days=1)
+    return Candle(
+        "BTCUSDT", "1d", opened, closed,
+        open_price, high, low, close, 10.0
+    )
+
+
+def test_classic_pivots_match_hand_calculated_fixture() -> None:
+    levels = calculate_pivot_levels(
+        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC)
+    )
+    assert levels.pp == pytest.approx(100)
+    assert levels.r1 == pytest.approx(110)
+    assert levels.r2 == pytest.approx(120)
+    assert levels.r3 == pytest.approx(130)
+    assert levels.s1 == pytest.approx(90)
+    assert levels.s2 == pytest.approx(80)
+    assert levels.s3 == pytest.approx(70)
+
+
+def test_classic_level_ordering() -> None:
+    levels = calculate_pivot_levels(
+        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC)
+    )
+    assert levels.s3 < levels.s2 < levels.s1 < levels.pp < levels.r1 < levels.r2 < levels.r3
+
+
+@pytest.mark.parametrize(
+    ("method", "expected_pp"),
+    [
+        (PivotMethod.CLASSIC, 100),
+        (PivotMethod.FIBONACCI, 100),
+        (PivotMethod.CAMARILLA, 100),
+        (PivotMethod.WOODIE, 100),
+        (PivotMethod.DEMARK, 100),
+    ],
+)
+def test_pivot_methods_return_expected_central_pivot(
+    method: PivotMethod, expected_pp: float
+) -> None:
+    levels = calculate_pivot_levels(
+        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC), method=method
+    )
+    assert levels.pp == pytest.approx(expected_pp)
+    assert levels.method == method
+
+
+def test_woodie_has_no_third_levels() -> None:
+    levels = calculate_pivot_levels(
+        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC),
+        method=PivotMethod.WOODIE,
+    )
+    assert levels.r3 is None
+    assert levels.s3 is None
+
+
+def test_demark_has_only_first_support_and_resistance() -> None:
+    levels = calculate_pivot_levels(
+        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC),
+        method=PivotMethod.DEMARK,
+    )
+    assert levels.r2 is None
+    assert levels.s2 is None
+    assert levels.r3 is None
+    assert levels.s3 is None
+
+
+def test_rejects_source_candle_not_closed_at_as_of() -> None:
+    candle = source_candle()
+    with pytest.raises(ValueError, match="not closed"):
+        calculate_pivot_levels(candle, as_of=datetime(2026, 1, 1, 12, tzinfo=UTC))
+
+
+def test_rejects_naive_as_of() -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        calculate_pivot_levels(source_candle(), as_of=datetime(2026, 1, 2))
+
+
+def test_rejects_invalid_ohlc_range() -> None:
+    candle = source_candle(high=99)
+    with pytest.raises(ValueError, match="high"):
+        calculate_pivot_levels(candle, as_of=datetime(2026, 1, 2, tzinfo=UTC))
+
+
+def test_rejects_non_finite_ohlc() -> None:
+    candle = source_candle(close=float("nan"))
+    with pytest.raises(ValueError, match="finite"):
+        calculate_pivot_levels(candle, as_of=datetime(2026, 1, 2, tzinfo=UTC))
+
+
+def test_long_trade_plan_selects_nearest_two_valid_targets() -> None:
+    plan = build_trade_plan(
+        direction="LONG", entry=100, stop_loss=95,
+        target_levels=(102, 105, 110, 120), minimum_reward_risk=1.0,
+    )
+    assert plan is not None
+    assert (plan.tp1, plan.tp2) == (105, 110)
+    assert plan.risk_per_unit == 5
+    assert plan.reward_risk_tp1 == pytest.approx(1)
+    assert plan.reward_risk_tp2 == pytest.approx(2)
+
+
+def test_short_trade_plan_selects_nearest_two_valid_targets() -> None:
+    plan = build_trade_plan(
+        direction="SHORT", entry=100, stop_loss=105,
+        target_levels=(98, 95, 90, 80), minimum_reward_risk=1.0,
+    )
+    assert plan is not None
+    assert (plan.tp1, plan.tp2) == (95, 90)
+
+
+def test_trade_plan_returns_none_when_geometry_is_invalid() -> None:
+    assert build_trade_plan(
+        direction="LONG", entry=100, stop_loss=101,
+        target_levels=(110, 120),
+    ) is None
+    assert build_trade_plan(
+        direction="LONG", entry=100, stop_loss=95,
+        target_levels=(101, 102),
+    ) is None
+
+
+def test_trade_plan_rejects_invalid_direction_and_non_finite_values() -> None:
+    with pytest.raises(ValueError, match="direction"):
+        build_trade_plan(
+            direction="BUY", entry=100, stop_loss=95, target_levels=(110, 120)
+        )
+    with pytest.raises(ValueError, match="finite"):
+        build_trade_plan(
+            direction="LONG", entry=100, stop_loss=95,
+            target_levels=(float("inf"), 120),
+        )
