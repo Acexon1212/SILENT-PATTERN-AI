@@ -129,7 +129,7 @@ class SupabaseRealtimeArchiveWatcher:
                     cursor = await self._drain_archive(
                         normalized_symbol, normalized_timeframe, cursor, on_candles, access_token
                     )
-            except Exception:  # noqa: BLE001 - reconnect boundary for SDK/network failures
+            except Exception:  # Reconnect boundary for SDK/network failures
                 if stop_event.is_set():
                     break
                 logger.exception("Realtime connection failed; retrying with archive recovery.")
@@ -142,7 +142,7 @@ class SupabaseRealtimeArchiveWatcher:
                 if channel is not None:
                     try:
                         await channel.unsubscribe()
-                    except Exception:  # noqa: BLE001 - cleanup must not mask reconnect
+                    except Exception:  # Cleanup must not mask reconnect
                         logger.warning("Realtime channel cleanup failed.", exc_info=True)
                 if client is not None:
                     try:
