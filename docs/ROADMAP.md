@@ -2,7 +2,7 @@
 
 | Checkpoint | Deliverable | Status |
 |---|---|---|
-| 1 | Register the 16 research candidates | COMPLETE — all retained |
+| 1 | Register the research candidates | COMPLETE — 17 retained |
 | 2 | Initial public-source and licence triage | INITIAL PASS — recheck before integration |
 | 3 | Core package, shared models and repository documentation | COMPLETE |
 | 4 | Feature inventory across all 16 repositories | COMPLETE — see REPOSITORY_FEATURE_AUDIT.md |
@@ -74,4 +74,15 @@ Added `src/silent_pattern_ai/pivot_points.py` and `tests/test_pivot_points.py`:
 
 QuanTAlib's Python wrappers return only the central PP series for the audited pivot methods, while its C# classes expose full support/resistance outputs. It is therefore retained as a formula reference, not added as a runtime dependency. Formula implementation and tests are committed; GitHub Actions run #58 passed (54 tests; Ruff clean).
 
-Still outstanding: calendar-session construction for D1/W1 pivots, instrument-specific session/timezone rules, multi-timeframe aggregation/alignment, market-structure-derived entry/SL/TP candidates, and integration with actual SILENT CORE closed candles. The calculator must receive the previous completed session candle, not a forming bar or an arbitrary lower-timeframe bar.
+Completed-session aggregation is now implemented as an explicit caller-supplied session-window primitive. Instrument calendar definitions, MTF alignment, market-structure-derived entry/SL/TP candidates, and integration with actual SILENT CORE closed candles remain separate later checkpoints.
+
+
+## Phase 3 — Candidate research and selection
+
+**COMPLETE — source/feature/licence screening closed for the current 2026-12-15 public repository snapshots.** All 17 candidates are preserved in `CANDIDATE_REGISTER.md`; the detailed feature inventory remains in `REPOSITORY_FEATURE_AUDIT.md`. The register now distinguishes verified licences, restricted/reference-only sources, missing licence, unavailable repository and the one optional TA-Lib adapter. Completion means the candidate-screening decision is documented; it does not certify the correctness or profitability of candidate algorithms. No candidate was removed and no unapproved source was copied.
+
+## Phase 4 — Pivot-point calculations and completed-session inputs
+
+**IMPLEMENTED — formula engine and explicit session aggregation have code and automated CI coverage.** Supports Classic, Fibonacci, Camarilla, Woodie and DeMark levels; timezone-aware as-of guard; source provenance; trade-plan geometry helper; and explicit completed-session OHLCV aggregation with gap/overlap/partial-bar/DST checks. See `PIVOT_POINT_RESEARCH.md`.
+
+Phase 4 does not claim to provide instrument calendars, a SILENT CORE live-feed bridge, market-structure-derived entry/SL/TP, or MTF confluence. Those are later checkpoints. A caller must supply correct completed session boundaries and source bars.
