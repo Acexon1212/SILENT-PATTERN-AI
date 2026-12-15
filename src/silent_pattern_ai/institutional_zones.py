@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from .institutional import OrderBlock, detect_order_blocks
+from .institutional import detect_order_blocks
 from .market_structure import analyze_market_structure
 from .models import Candle
 
