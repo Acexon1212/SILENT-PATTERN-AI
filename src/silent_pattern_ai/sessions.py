@@ -7,7 +7,7 @@ guess exchange calendars, FX broker rollovers, holidays, or daylight-saving rule
 from __future__ import annotations
 
 import math
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Sequence
 
 from .models import Candle
@@ -38,9 +38,12 @@ def aggregate_completed_session(
     ):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError(f"{name} must be timezone-aware")
-    if session_open >= session_close:
+    utc_open = session_open.astimezone(UTC)
+    utc_close = session_close.astimezone(UTC)
+    utc_as_of = as_of.astimezone(UTC)
+    if utc_open >= utc_close:
         raise ValueError("session_open must be earlier than session_close")
-    if session_close > as_of:
+    if utc_close > utc_as_of:
         raise ValueError("session is not complete at the requested as_of time")
     if expected_source_interval <= timedelta(0):
         raise ValueError("expected_source_interval must be positive")
@@ -54,20 +57,22 @@ def aggregate_completed_session(
     if not symbol.strip() or not source_timeframe.strip():
         raise ValueError("source symbol and timeframe must be non-empty")
 
-    expected_open = session_open
+    expected_open = utc_open
     highs: list[float] = []
     lows: list[float] = []
     volumes: list[float] = []
-    for index, candle in enumerate(candles):
+    for candle in candles:
         if not candle.is_timezone_aware:
             raise ValueError("source candle timestamps must be timezone-aware")
         if candle.symbol != symbol or candle.timeframe != source_timeframe:
             raise ValueError("all source candles must share symbol and timeframe")
-        if candle.opened_at != expected_open:
+        candle_open_utc = candle.opened_at.astimezone(UTC)
+        candle_close_utc = candle.closed_at.astimezone(UTC)
+        if candle_open_utc != expected_open:
             raise ValueError("source candles must cover the session contiguously")
-        if candle.closed_at - candle.opened_at != expected_source_interval:
+        if candle_close_utc - candle_open_utc != expected_source_interval:
             raise ValueError("source candle duration does not match expected interval")
-        if candle.closed_at > session_close:
+        if candle_close_utc > utc_close:
             raise ValueError("source candle extends beyond the session boundary")
         values = (candle.open, candle.high, candle.low, candle.close, candle.volume)
         if not all(math.isfinite(value) for value in values):
@@ -81,9 +86,9 @@ def aggregate_completed_session(
         highs.append(candle.high)
         lows.append(candle.low)
         volumes.append(candle.volume)
-        expected_open = candle.closed_at
+        expected_open = candle_close_utc
 
-    if expected_open != session_close:
+    if expected_open != utc_close:
         raise ValueError("source candles do not cover the complete session")
 
     return Candle(
