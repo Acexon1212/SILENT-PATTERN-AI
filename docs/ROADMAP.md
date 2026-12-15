@@ -325,3 +325,10 @@ This is a standalone deterministic risk gate and is not yet wired into the event
 
 
 Checkpoint 12 lint follow-up: the initial CI attempt reported only import-order and test-style Ruff findings; the implementation tests passed (173 tests). Those formatting findings were corrected in subsequent commits. Final post-fix CI confirmation is still pending and the checkpoint must not be called fully verified until that run succeeds.
+
+
+### Checkpoint 12 — simulator risk integration and accounting (CI pending)
+
+Integrated the optional risk gate into the event-driven simulator. Risk-enabled runs require a caller-supplied session identifier function and an explicit stop on every opening signal. Entry quantity is calculated at the next-bar execution open and capped by stop-distance risk and remaining exposure. Missing stops, drawdown locks, consecutive-loss locks and exposure limits reject entry before fill.
+
+Portfolio snapshots expose session drawdown and consecutive losing closed trades; results expose maximum observed session drawdown, completed trades and ending loss streak. Session calendar/timezone remains caller-defined. Tests use controlled fixtures only; no historical strategy backtest or profitability experiment was run. Broker execution remains disabled.
