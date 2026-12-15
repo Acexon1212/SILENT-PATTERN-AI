@@ -1,5 +1,6 @@
 from silent_pattern_ai.pattern_signal import (
-    backtest_record_qualifies,\n    build_evidence_meter,
+    backtest_record_qualifies,
+    build_evidence_meter,
     build_pattern_signal,
     evaluate_forward_events,
 )
