@@ -122,9 +122,9 @@ class ResearchReport:
         lines.extend([
             "",
             "---",
-            "**Research boundary:** This report is descriptive only. It does not "
-            "establish predictive accuracy or profitability and is not a trade "
-            "recommendation. No broker order or execution is performed.",
+            ("**Research boundary:** This report is descriptive only. It does not "
+             "establish predictive accuracy or profitability and is not a trade "
+             "recommendation. No broker order or execution is performed."),
             "",
         ])
         return "\n".join(lines)
