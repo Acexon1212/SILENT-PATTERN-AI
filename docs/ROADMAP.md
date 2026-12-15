@@ -184,3 +184,25 @@ Volume handling is now explicit rather than assumed:
 - SILENT-PATTERN-AI Candle accepts unavailable provider volume, carries tick volume and source separately, and has a non-directional relative activity detector with explicit measurement selection. Missing data and zero baselines remain unavailable.
 
 Controlled tests cover both adapters, cache preservation, optional volume, separate tick-count activity, Shark/Cypher ratios and future-pivot guards. These tests establish implementation mechanics only. Live BiQuote payload verification, authenticated SILENT CORE-to-pattern-app history integration and genuine-market detector replay remain pending in checkpoints 8, 9 and 17. Do not claim market effectiveness or enable live volume confirmation for an instrument until its actual payload semantics have been verified.
+
+
+## Phase 6 — institutional pattern detection (IMPLEMENTATION COMPLETE)
+
+**Implementation and controlled regression are complete.** The engine now includes FVG, order-block heuristics, breaker and mitigation candidates, premium/discount, EQH/EQL liquidity pools, Fibonacci retracements, and six confirmed-pivot harmonic families: Gartley, Bat, Butterfly, Crab, Shark and Cypher. Volume activity evidence supports explicit provider-volume or tick-count selection and does not mix the two.
+
+Verification:
+- SILENT-PATTERN-AI GitHub Actions run #128 succeeded: **109 tests passed**, Ruff clean.
+- SILENT CORE GitHub Actions run #358 succeeded: **73 tests passed**, TypeScript check and production build passed.
+- Adapter tests confirm provider volume, tick volume and explicit finality are preserved independently and survive IndexedDB caching.
+
+This closes the detector implementation phase, not live-market validation. The following remain explicit gates:
+1. Live BiQuote/device payload verification for each instrument class.
+2. Authenticated SILENT CORE-to-SILENT-PATTERN-AI bridge and durable closed-candle history (checkpoint 9).
+3. Genuine-market detector replay and independent effectiveness evaluation (checkpoint 17).
+4. Any market with no verified measurement must continue to show volume unavailable; tick volume must never be labelled traded volume.
+
+## Next phase — Phase 7: Multi-timeframe analysis engine
+
+Begin the causal MTF engine with D1, 4H, 1H, 15M and 5M. Each timeframe must carry its own source, coverage, latest closed timestamp and data-quality status. Align only completed candles; do not promote a forming higher-timeframe candle to confirmed evidence. Conflicts between timeframes should produce a neutral/WAIT state rather than forced confluence. 1M/2M are optional only where the live provider supplies reliable coverage.
+
+Phase 7 must remain independent of strategy backtesting and must not generate entries, targets or stops until the later trade-plan checkpoint has sufficient evidence.
