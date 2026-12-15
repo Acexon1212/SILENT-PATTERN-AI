@@ -1,18 +1,17 @@
 # SILENT PATTERN AI
 
-A research-first, multi-market pattern recognition and validation platform.
+A research-first, multi-market pattern recognition and quantitative strategy research platform.
 
-**Current scope:** research and paper analysis only. No broker connection, order placement, or live automated execution.
+**Current operating scope:** research and simulation only. No broker connection, live order placement, or automated execution.
 
-## Principles
+## What the platform is building
 
-- Use verified OHLCV data and explicit candle-close timestamps.
-- Never use future candles to confirm a historical signal.
-- Separate pattern detection from strategy profitability.
-- Treat pattern outputs as evidence, not guaranteed predictions.
-- Apply fees, spread, slippage, and funding where relevant in backtests.
-- Keep unverified algorithms out of production signal ranking.
-- Preserve provenance: every result should identify its detector, version, timeframe, and source bars.
+- Pattern recognition: candlestick, classical chart, harmonic and SMC/ICT detectors.
+- Technical context: indicators, trend, momentum, volatility, volume, levels and order-flow evidence.
+- Unified intelligence: normalized evidence, provenance, deduplication, transparent confluence and conflict handling.
+- Detector verification: closed-candle chronological replay with no future-data access.
+- Strategy research: a separate event-driven backtesting engine with next-bar fills, portfolio accounting, realistic costs, walk-forward and out-of-sample evaluation.
+- Research reports: data provenance, assumptions, limitations, negative results and uncertainty.
 
 ## Signal states
 
@@ -23,13 +22,22 @@ A research-first, multi-market pattern recognition and validation platform.
 | `INVALIDATED` | The candidate's invalidation condition has occurred. |
 | `UNVERIFIED` | Evidence, data quality, or detector validation is insufficient. |
 
-## Repository status
+## Research boundaries
 
-The repository contains the shared foundation, a native two-candle bullish/bearish engulfing detector, and a causal historical detector replay harness. The detector emits pattern evidence only; it does not create trade entries or claim profitability.
+- A detected pattern is not a trade recommendation or proof of an edge.
+- Detector replay and strategy backtesting are separate systems and separate claims.
+- Backtests are simulations, not live performance.
+- Use genuine, traceable market data for market conclusions; synthetic fixtures are for software tests.
+- Never use future candles; account for pivot confirmation delay and next-bar execution.
+- Include fees, spread, slippage and funding/borrow where relevant.
+- Preserve negative and inconclusive results; report sample sizes and uncertainty.
+- No broker connection or live execution in the current scope.
 
-The 16 external research candidates remain registered for investigation in [docs/CANDIDATE_REGISTER.md](docs/CANDIDATE_REGISTER.md). Candidate registration is not approval or integration. The native detector is independently implemented and does not copy third-party code.
+## Repository research
 
-See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/HISTORICAL_REPLAY_PROTOCOL.md](docs/HISTORICAL_REPLAY_PROTOCOL.md).
+All 16 candidate repositories remain registered. Their features and integration cautions are inventoried in [docs/REPOSITORY_FEATURE_AUDIT.md](docs/REPOSITORY_FEATURE_AUDIT.md). Registration is not approval to copy source code. Review licences, dependencies, maintenance, causal behaviour and tests before integration.
+
+See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/VALIDATION_PROTOCOL.md](docs/VALIDATION_PROTOCOL.md), and [docs/INTEGRATION_STATUS.md](docs/INTEGRATION_STATUS.md).
 
 ## Development
 
@@ -41,6 +49,10 @@ pytest
 ruff check .
 ```
 
-## Safety and limitations
+Optional TA-Lib adapter:
 
-This project is not financial advice. It does not promise accuracy or profitability. No detector should be promoted based only on synthetic data, indicator calculation tests, in-sample results, or a repository author's claimed win rate. Real-market, cost-aware, out-of-sample validation is required.
+```bash
+python -m pip install -e ".[talib,dev]"
+```
+
+The strategy backtesting engine is a planned research subsystem; do not interpret the existing decision/cost primitives or detector replay harness as a completed backtester.
