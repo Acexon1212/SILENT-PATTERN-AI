@@ -18,3 +18,12 @@ The 1%/2%/100%/three-loss values are configurable research defaults, not advice 
 
 ## Verification boundary
 Unit tests use deterministic controlled fixtures solely to validate arithmetic and rejection rules. No historical market data was downloaded or replayed, no strategy backtest was run, and no predictive accuracy or profitability claim is made.
+
+
+## Simulator integration update
+
+The event-driven simulator now accepts an optional `RiskPolicy` and caller-provided `session_id_for(timestamp)`. When enabled, each new long entry is sized against the next-bar execution open using the signal's explicit `stop_price`; missing stop evidence is rejected. The risk gate runs before the simulated fill, and accepted quantities are capped by both risk budget and remaining portfolio exposure. Existing long-only and cash-backed restrictions remain.
+
+Portfolio snapshots now include the caller-defined session identifier, session drawdown and consecutive losing closed-trade count. The result reports maximum observed session drawdown, completed trade count and ending loss streak. A closed trade is counted only when the position returns to flat; net trade P&L accounts for allocated entry and exit fees when updating the loss streak.
+
+The simulator does not guess a trading day or timezone. The caller's session identifier function defines the boundary. Controlled tests validate arithmetic and state transitions only; they are not historical performance testing.
