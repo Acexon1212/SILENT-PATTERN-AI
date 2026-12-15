@@ -160,7 +160,10 @@ def analyze_multi_timeframe(
         tuple((item.timeframe, item.status, item.bias) for item in evidence)
     )
     by_timeframe = {item.timeframe: item for item in evidence}
-    normalized_bias = tuple(item.strip().lower() for item in (\n        ("1d", "4h", "1h") if bias_timeframes is None else bias_timeframes\n    ))
+    normalized_bias = tuple(
+        item.strip().lower()
+        for item in (("1d", "4h", "1h") if bias_timeframes is None else bias_timeframes)
+    )
     if not normalized_bias or any(item not in normalized_required for item in normalized_bias):
         raise ValueError("bias timeframes must be a non-empty subset of required timeframes")
     higher = [by_timeframe[key] for key in normalized_bias]
