@@ -5,6 +5,7 @@ import pytest
 from silent_pattern_ai.backtesting import CostModel, StrategySignal
 from silent_pattern_ai.engine import OrderStatus, run_event_driven_backtest
 from silent_pattern_ai.models import Candle
+from silent_pattern_ai.risk import RiskPolicy
 
 
 def make_bars(opens=(100, 101, 102, 103)):
@@ -108,3 +109,59 @@ def test_invalid_candle_series_is_rejected():
                  100, 99, 98, 100)
     with pytest.raises(ValueError, match="one symbol/timeframe"):
         run_event_driven_backtest((bars[0], bad), lambda *_: None, initial_cash=1000)
+
+
+
+def test_risk_gate_caps_entry_size_and_requires_stop():
+    bars = make_bars()
+    def strategy(history, candle, position):
+        return StrategySignal("risk-buy", "test", "1", candle.symbol, candle.timeframe,
+                              candle.closed_at, candle.closed_at, 100.0, stop_price=99.0) if len(history) == 1 else None
+    result = run_event_driven_backtest(
+        bars, strategy, initial_cash=10_000, risk_policy=RiskPolicy(),
+        session_id_for=lambda timestamp: timestamp.date().isoformat(),
+    )
+    order = result.orders[0]
+    assert order.status is OrderStatus.FILLED
+    assert order.quantity < 100.0
+    assert order.quantity == pytest.approx(100.0)  # 1% risk / 1 price unit at the next open
+    assert result.final_position_units == order.quantity
+
+
+def test_risk_gate_rejects_entry_when_stop_is_missing():
+    bars = make_bars()
+    def strategy(history, candle, position):
+        return signal_for(candle, 1.0) if len(history) == 1 else None
+    result = run_event_driven_backtest(
+        bars, strategy, initial_cash=1_000, risk_policy=RiskPolicy(),
+        session_id_for=lambda timestamp: timestamp.date().isoformat(),
+    )
+    assert result.orders[0].status is OrderStatus.REJECTED
+    assert "risk gate" in result.orders[0].reason
+    assert result.final_position_units == 0
+
+
+def test_risk_gate_requires_explicit_session_identifier_function():
+    with pytest.raises(ValueError, match="session_id_for"):
+        run_event_driven_backtest(make_bars(), lambda *_: None, initial_cash=1_000,
+                                  risk_policy=RiskPolicy())
+
+
+def test_session_drawdown_and_closed_trade_loss_streak_are_accounted():
+    bars = make_bars((100, 90, 80, 70, 60, 50))
+    def strategy(history, candle, position):
+        if len(history) in (1, 3, 5):
+            return StrategySignal(f"buy-{len(history)}", "test", "1", candle.symbol,
+                                  candle.timeframe, candle.closed_at, candle.closed_at,
+                                  1.0, stop_price=1.0) if candle.close > 1 else None
+        if len(history) in (2, 4):
+            return signal_for(candle, 0.0, f"sell-{len(history)}")
+        return None
+    result = run_event_driven_backtest(
+        bars, strategy, initial_cash=1_000,
+        session_id_for=lambda timestamp: timestamp.date().isoformat(),
+    )
+    assert result.closed_trades == 2
+    assert result.consecutive_losses == 2
+    assert result.max_session_drawdown > 0
+    assert result.snapshots[-1].consecutive_losses == 2
