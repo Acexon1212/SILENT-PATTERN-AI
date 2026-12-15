@@ -9,6 +9,7 @@ from silent_pattern_ai.detectors import EvaluationContext
 from silent_pattern_ai.live_scanner import LivePatternScanner
 from silent_pattern_ai.models import Candle, PatternEvidence, SignalStatus
 from silent_pattern_ai.registry import DetectorRegistry
+from silent_pattern_ai.supabase_archive import ArchivedCandle
 from silent_pattern_ai.supabase_realtime import ArchiveDelivery, ArchiveDeliveryKind
 def archived(minute: int):
     opened = datetime(2026, 12, 15, 20, minute, tzinfo=UTC)
@@ -26,7 +27,7 @@ def archived(minute: int):
         tick_volume=12,
         volume_source="TICK_COUNT",
     )
-    return __import__("silent_pattern_ai.supabase_archive", fromlist=["ArchivedCandle"]).ArchivedCandle(
+    return ArchivedCandle(
         candle=candle,
         provider="BiQuote",
         feed="BiQuote",
