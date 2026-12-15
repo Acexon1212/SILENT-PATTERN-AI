@@ -296,7 +296,7 @@ function renderPatternMeter(result) {
 }
 
 function renderPatternTradePlan(pattern) {
-  const plan = pattern?.trade_plan || (!pattern ? activeScan?.trade_plan : null);
+  const plan = pattern?.trade_plan || ((!pattern || activeScan?.trade_plan?.status !== "CONDITIONAL") ? activeScan?.trade_plan : null);
   const valid = Boolean(plan && plan.status === "CONDITIONAL" &&
     [plan.entry, plan.tp1, plan.tp2, plan.sl].every(value => Number.isFinite(Number(value))));
   setText("pattern-plan-status", valid ? "CONDITIONAL · " + (plan.direction || "DIRECTION") : "WAIT / UNASSESSED");
