@@ -92,6 +92,12 @@ def _row_to_archived_candle(row: object, symbol: str, timeframe: str) -> Archive
     volume_source = row.get("volume_source")
     if volume_source not in {"PROVIDER_REPORTED", "TICK_COUNT", "UNAVAILABLE"}:
         raise SupabaseArchiveError("Archive row has an unknown volume source.")
+    if volume_source == "PROVIDER_REPORTED" and volume is None:
+        raise SupabaseArchiveError("Provider-reported volume source has no provider volume.")
+    if volume_source == "TICK_COUNT" and tick_volume is None:
+        raise SupabaseArchiveError("Tick-count volume source has no tick volume.")
+    if volume_source == "UNAVAILABLE" and (volume is not None or tick_volume is not None):
+        raise SupabaseArchiveError("Unavailable volume source must not contain volume values.")
 
     provider = row.get("provider")
     feed = row.get("feed")
@@ -157,6 +163,8 @@ class SupabaseArchiveReader:
         normalized_timeframe = timeframe.strip().lower()
         if not normalized_symbol or not normalized_timeframe:
             raise ValueError("symbol and timeframe are required.")
+        if normalized_timeframe not in {"1m", "5m", "15m", "30m", "1h", "4h", "1d"}:
+            raise ValueError("timeframe is not supported by the SILENT CORE archive.")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("limit must be an integer from 1 to 1000.")
 
