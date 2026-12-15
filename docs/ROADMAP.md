@@ -17,7 +17,7 @@
 | 13 | Walk-forward, out-of-sample and robustness diagnostics | IMPLEMENTED — CI verified; no historical strategy run performed |
 | 14 | Remaining detector families: classical, harmonic, SMC/ICT | IMPLEMENTED — Shark/Cypher added; broader market validation remains in checkpoint 17 |
 | 15 | Unified evidence, confluence, ranking and level proposals | IN PROGRESS — independent-group confluence vertical slice implemented; numeric ranking and upstream price-proposal integration pending |
-| 16 | Research application interface and reports | PENDING |
+| 16 | Research application interface and reports | IN PROGRESS — deterministic JSON/Markdown report export slice added; interactive research UI remains pending |
 | 17 | Genuine-market detector and strategy evaluation | PENDING — traceable SILENT CORE data required |
 | 18 | Full regression, security, licence and documentation review | PENDING |
 
@@ -362,3 +362,19 @@ Added `src/silent_pattern_ai/validation.py`, `tests/test_validation.py` and
 ## Checkpoint 15 — independent evidence confluence slice (implemented; CI pending)
 
 Added `src/silent_pattern_ai/evidence_confluence.py`, its controlled tests and `docs/CHECKPOINT_15_EVIDENCE.md`. Confirmed, point-in-time evidence is grouped by caller-defined independence groups so correlated detector outputs count once. Contradictory evidence inside one group is excluded; opposing independent groups return CONFLICT; incomplete/unconfirmed/future evidence cannot create direction. The result contains no numeric score, probability or confidence ranking. Existing trade-plan generation still requires separately supplied confirmed price evidence; this slice does not invent Entry/TP1/TP2/SL. Ranking calibration and automatic price proposals remain deferred until genuine-market validation in checkpoint 17.
+
+
+## Checkpoint 16 — research report export slice
+
+Added `src/silent_pattern_ai/research_report.py` with a deterministic report model
+built from one or more scanner results for a single symbol/timeframe. It exports
+JSON and Markdown, preserves provider/feed provenance only when consistent,
+retains detector identity/version, timestamps, evidence, limitations and detector
+issues, and leaves absent Entry/TP1/TP2/Stop Loss values empty. Mixed series are
+rejected; duplicate issues and warnings are suppressed; PARTIAL scan state is
+preserved.
+
+Added `tests/test_research_report.py` and `docs/CHECKPOINT_16_REPORTS.md`.
+This is a report/export foundation, not the finished interactive browser UI.
+No market data was fetched for a report, no score or probability was created,
+and no detector replay or strategy backtest was run. CI verification is pending.
