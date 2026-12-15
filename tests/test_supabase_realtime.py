@@ -139,7 +139,7 @@ def test_private_realtime_hint_triggers_incremental_archive_recovery():
         assert len(delivered) == 2
         assert delivered[0][0].candle.opened_at == archived(0).candle.opened_at
         assert delivered[1][0].candle.opened_at == archived(5).candle.opened_at
-        assert reader.calls[0][2:] == (500, None)
+        assert reader.calls[0][2:] == (500, None, None)
         assert reader.calls[1][2:] == (
             1000,
             archived(0).candle.opened_at,
