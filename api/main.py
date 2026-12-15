@@ -84,6 +84,8 @@ def timeframe_seconds(timeframe: str) -> int:
 
 def resolve_scan_timeframe(requested: str, *, replay: bool, style_frames: dict[str, str]) -> str:
     timeframe = requested.strip().lower() if replay else style_frames["entry"]
+    if timeframe not in {"1m", "5m", "15m", "30m", "1h", "4h", "1d"}:
+        raise HTTPException(status_code=422, detail="Unsupported timeframe.")
     timeframe_seconds(timeframe)
     return timeframe
 
