@@ -94,20 +94,16 @@ def analyze_multi_timeframe(
         if any(candle.symbol != symbol for candle in candles):
             raise ValueError("all timeframes must belong to the same symbol")
         latest = candles[-1].closed_at
-        if len(candles) < minimum_bars:
-            # Still validate timestamps, ordering and as_of using the common analyzer
-            # only when enough bars exist; short history is explicitly unavailable.
-            if any(candle.closed_at > as_of for candle in candles):
-                raise ValueError("forming or future candle supplied")
-            evidence.append(TimeframeEvidence(
-                timeframe, "INSUFFICIENT_HISTORY", "UNAVAILABLE", latest,
-                len(candles), None, None,
-                (f"Requires at least {minimum_bars} closed candles.",),
-            ))
-            continue
         result = analyze_market_structure(
             candles, as_of=as_of, left_bars=left_bars, right_bars=right_bars
         )
+        if len(candles) < minimum_bars:
+            evidence.append(TimeframeEvidence(
+                timeframe, "INSUFFICIENT_HISTORY", "UNAVAILABLE", latest,
+                len(candles), result.regime, None,
+                (f"Requires at least {minimum_bars} closed candles.",),
+            ))
+            continue
         bias = result.regime if result.regime in ("BULLISH", "BEARISH") else "NEUTRAL"
         last_break = result.breaks[-1].direction if result.breaks else None
         evidence.append(TimeframeEvidence(
