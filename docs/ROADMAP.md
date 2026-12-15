@@ -378,3 +378,10 @@ Added `tests/test_research_report.py` and `docs/CHECKPOINT_16_REPORTS.md`.
 This is a report/export foundation, not the finished interactive browser UI.
 No market data was fetched for a report, no score or probability was created,
 and no detector replay or strategy backtest was run. CI verification is pending.
+
+
+Checkpoint 16 CI follow-up: report-export tests passed (199 tests) on the first
+attempt; Ruff findings in the report renderer and test import ordering were
+corrected. Final corrected source commit:
+`4cb697f374ca30b8971e3c6680e858784c758b4e`. Fresh CI verification remains
+required before accepting the export slice.
