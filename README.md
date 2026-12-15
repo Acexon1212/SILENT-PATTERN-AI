@@ -10,6 +10,7 @@ A research-first, multi-market pattern recognition and quantitative strategy res
 - Technical context: indicators, trend, momentum, volatility, volume, levels and order-flow evidence.
 - Unified intelligence: normalized evidence, provenance, deduplication, transparent confluence and conflict handling.
 - Detector verification: closed-candle chronological replay with no future-data access.
+- Pivot research: native Classic, Fibonacci, Camarilla, Woodie and DeMark levels, plus explicit completed-session candle aggregation.
 - Strategy research: a separate event-driven backtesting engine with next-bar fills, portfolio accounting, realistic costs, walk-forward and out-of-sample evaluation.
 - Research reports: data provenance, assumptions, limitations, negative results and uncertainty.
 
@@ -35,7 +36,7 @@ A research-first, multi-market pattern recognition and quantitative strategy res
 
 ## Repository research
 
-All 16 candidate repositories remain registered. Their features and integration cautions are inventoried in [docs/REPOSITORY_FEATURE_AUDIT.md](docs/REPOSITORY_FEATURE_AUDIT.md). Registration is not approval to copy source code. Review licences, dependencies, maintenance, causal behaviour and tests before integration.
+All 17 candidate repositories remain registered. The Phase 3 source/feature/licence screening is complete for the documented public repository snapshots; see [docs/CANDIDATE_REGISTER.md](docs/CANDIDATE_REGISTER.md) for the exact dispositions. Their features and integration cautions are inventoried in [docs/REPOSITORY_FEATURE_AUDIT.md](docs/REPOSITORY_FEATURE_AUDIT.md). Registration is not approval to copy source code. Review licences, dependencies, maintenance, causal behaviour and tests before integration.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/VALIDATION_PROTOCOL.md](docs/VALIDATION_PROTOCOL.md), and [docs/INTEGRATION_STATUS.md](docs/INTEGRATION_STATUS.md).
 
