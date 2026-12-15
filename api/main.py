@@ -269,7 +269,8 @@ def scan_patterns(
         "age_seconds": round(age_seconds, 2),
         "stale_after_seconds": stale_after,
         "mixed_sources": False,
-        "directional_meter": {**evidence_meter, "position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},\n        "pivot_zones": pivot_zones,
+        "directional_meter": {**evidence_meter, "position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},
+        "pivot_zones": pivot_zones,
         "pattern_signal": pattern_signal,
         "patterns": patterns,
         "market_structure": {
