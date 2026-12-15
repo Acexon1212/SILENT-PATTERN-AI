@@ -241,9 +241,12 @@ def scan_patterns(
 
     bullish_count = sum(1 for item in patterns if item.get("direction") == "BULLISH" and item.get("directional_evidence"))
     bearish_count = sum(1 for item in patterns if item.get("direction") == "BEARISH" and item.get("directional_evidence"))
-    if stale or (bullish_count == 0 and bearish_count == 0) or (bullish_count and bearish_count):
+    if stale or len(candles) < 100 or (bullish_count and bearish_count):
         meter_position = "WAIT / UNASSESSED"
-        meter_reason = "Stale, missing or conflicting pattern evidence."
+        meter_reason = "Stale, insufficient or conflicting pattern evidence."
+    elif bullish_count == 0 and bearish_count == 0:
+        meter_position = "NEUTRAL"
+        meter_reason = "Fresh archive; no directional detector evidence is currently dominant."
     elif bullish_count >= 3:
         meter_position = "STRONG BUY"
         meter_reason = "At least three bullish detector findings; single-timeframe research evidence only."
