@@ -7,10 +7,10 @@ or already-computed return observations.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from math import ceil, isfinite
 import random
 from collections.abc import Sequence
+from dataclasses import dataclass
+from math import ceil, isfinite
 
 
 @dataclass(frozen=True, slots=True)
