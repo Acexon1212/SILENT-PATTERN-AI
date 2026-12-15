@@ -36,9 +36,9 @@ def test_no_dealing_range_when_no_confirmed_swing_pair():
 
 def test_liquidity_pools_need_equal_confirmed_pivots():
     candles = bars([
-        (10, 12, 9, 11), (11, 11.5, 9.5, 10),
-        (10, 12.005, 9.8, 11), (11, 11.5, 9.5, 10),
-        (10, 11, 9, 10),
+        (10, 11, 9, 10), (10, 12, 9.5, 11),
+        (11, 11.5, 10, 10.5), (10.5, 12.005, 9.8, 11),
+        (11, 11, 9, 10),
     ])
     pools = detect_liquidity_pools(candles, as_of=candles[-1].closed_at,
                                    left_bars=1, right_bars=1,
