@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -14,7 +14,6 @@ from silent_pattern_ai.detectors import EvaluationContext
 from silent_pattern_ai.harmonics import detect_harmonic_patterns
 from silent_pattern_ai.institutional import detect_fair_value_gaps, detect_order_blocks
 from silent_pattern_ai.market_structure import analyze_market_structure
-from silent_pattern_ai.models import Candle
 from silent_pattern_ai.supabase_archive import SupabaseArchiveReader
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -190,7 +189,7 @@ def scan_patterns(
         })
 
     latest = archived[-1]
-    age_seconds = max(0.0, (datetime.now(timezone.utc) - latest.observed_at).total_seconds())
+    age_seconds = max(0.0, (datetime.now(UTC) - latest.observed_at).total_seconds())
     stale_after = timeframe_seconds(timeframe) * 3
     source_pairs = sorted({(item.provider, item.feed) for item in archived})
     return {
