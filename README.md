@@ -10,7 +10,7 @@ A research-first, multi-market pattern recognition and quantitative strategy res
 - Technical context: indicators, trend, momentum, volatility, volume, levels and order-flow evidence.
 - Unified intelligence: normalized evidence, provenance, deduplication, transparent confluence and conflict handling.
 - Detector verification: closed-candle chronological replay with no future-data access.
-- Pivot research: native Classic, Fibonacci, Camarilla, Woodie and DeMark levels, plus explicit completed-session candle aggregation.
+- Pivot research: native Classic, Fibonacci, Camarilla, Woodie and DeMark levels, plus explicit completed daily/weekly session aggregation.
 - Strategy research: a separate event-driven backtesting engine with next-bar fills, portfolio accounting, realistic costs, walk-forward and out-of-sample evaluation.
 - Research reports: data provenance, assumptions, limitations, negative results and uncertainty.
 
