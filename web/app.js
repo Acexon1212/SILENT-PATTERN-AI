@@ -415,21 +415,7 @@ async function chooseSeries() {
   if (!seriesIndex.length) return;
   const symbol = (instrumentFilter?.value || seriesIndex[0].symbol).trim().toUpperCase();
   const selectedStyle = tradingStyleFilter?.value || "CLASSIC_INTRADAY";
-  const styleEntry = STYLE_FRAMES[selectedStyle]?.entry || "5m";
-  const availableForSymbol = seriesIndex.filter(item => item.symbol === symbol);
-  const requestedTimeframe = timeframeFilter?.value && timeframeFilter.value !== "all"
-    ? timeframeFilter.value : styleEntry;
-  const timeframe = availableForSymbol.some(item => item.timeframe === styleEntry)
-    ? styleEntry : requestedTimeframe;
-  const exists = seriesIndex.some(item => item.symbol === symbol && item.timeframe === timeframe);
-  if (!exists) {
-    const match = seriesIndex.find(item => item.symbol === symbol);
-    if (!match) {
-      setText("chart-title", "No archived series for " + symbol);
-      return;
-    }
-    return loadCandles(match.symbol, match.timeframe);
-  }
+  const timeframe = STYLE_FRAMES[selectedStyle]?.entry || "5m";
   return loadCandles(symbol, timeframe);
 }
 
@@ -548,7 +534,7 @@ familyButtons.forEach(button => button.addEventListener("click", () => {
   familyButtons.forEach(item => item.classList.toggle("selected", item === button));
   renderPatternRows();
 }));
-[instrumentFilter, timeframeFilter].filter(Boolean).forEach(control => {
+[instrumentFilter].filter(Boolean).forEach(control => {
   control.addEventListener("change", () => chooseSeries().catch(error => {
     authMessage.textContent = "Could not load selected series: " + (error?.message || "Unknown error");
   }));
