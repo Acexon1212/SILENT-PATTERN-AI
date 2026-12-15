@@ -29,6 +29,8 @@ class ArchiveDelivery:
     """Distinguish warm-start history from candles newly archived after startup."""
 
     kind: ArchiveDeliveryKind
+    symbol: str
+    timeframe: str
     candles: tuple[ArchivedCandle, ...]
 
 
@@ -212,7 +214,10 @@ class SupabaseRealtimeArchiveWatcher:
                 reader.fetch_closed_candles, symbol, timeframe, limit=500
             )
             await self._deliver(
-                on_candles, ArchiveDelivery(ArchiveDeliveryKind.INITIAL_SNAPSHOT, tuple(batch))
+                on_candles,
+                ArchiveDelivery(
+                    ArchiveDeliveryKind.INITIAL_SNAPSHOT, symbol, timeframe, tuple(batch)
+                )
             )
             cursor = (
                 (batch[-1].candle.opened_at, batch[-1].idempotency_key)
@@ -234,7 +239,10 @@ class SupabaseRealtimeArchiveWatcher:
             if not batch:
                 break
             await self._deliver(
-                on_candles, ArchiveDelivery(ArchiveDeliveryKind.INCREMENTAL, tuple(batch))
+                on_candles,
+                ArchiveDelivery(
+                    ArchiveDeliveryKind.INCREMENTAL, symbol, timeframe, tuple(batch)
+                )
             )
             next_cursor = (batch[-1].candle.opened_at, batch[-1].idempotency_key)
             if next_cursor <= cursor:
