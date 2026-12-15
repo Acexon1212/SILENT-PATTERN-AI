@@ -156,7 +156,7 @@ class SupabaseRealtimeArchiveWatcher:
                 if client is not None:
                     try:
                         await client.aclose()
-                    except Exception:  # noqa: BLE001 - cleanup must not mask reconnect
+                    except Exception:  # Cleanup must not mask reconnect
                         logger.warning("Supabase client cleanup failed.", exc_info=True)
 
     async def _get_access_token(self) -> str:
