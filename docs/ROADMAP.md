@@ -44,3 +44,12 @@ The first backtesting milestone is the contract and semantics:
 Then implement a minimal event-driven engine with tests. Walk-forward, untouched out-of-sample, bootstrap/permutation, Monte Carlo and overfitting diagnostics follow in later checkpoints.
 
 No live broker connection or live order execution is included. Historical backtest results must be labelled simulated and conditional, and negative results must be retained.
+
+
+## Bridge inspection update
+
+Latest SILENT-PATTERN-AI verification: GitHub Actions run #40 completed successfully on commit `558a53eb25062e0a40ea546e4051719989bbc085`; test and lint steps both passed.
+
+Follow-up SILENT CORE inspection confirms that its existing `analysis-bridge.ts` is research-context-only, not a live market-data bridge. The supported source adapter is `MultiProviderFeed`; its internal methods include historical bars, closed bars, live bar subscriptions and feed status. The current candle mapper does not expose volume, and the realtime SignalR listener does not preserve an explicit closed flag. These are bridge-contract issues that must be fixed before confirmed live detections can rely on the stream.
+
+A connected healthy Supabase project named `silent-core` was inspected read-only. It currently has only an RLS-enabled `profiles` table and a `delete-account` Edge Function; no market candle archive or feed bridge exists. Supabase is therefore a candidate shared backend, not an existing integration. The recommended design is authenticated, private Realtime Broadcast for live updates plus an RLS-protected durable candle archive. No database schema or frontend integration has been changed yet.
