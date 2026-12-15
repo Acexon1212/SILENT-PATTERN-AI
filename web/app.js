@@ -37,6 +37,8 @@ const disconnectButton = byId("disconnect-core-button");
 const authBadge = byId("connection-badge");
 const instrumentFilter = byId("instrument-filter");
 const timeframeFilter = byId("timeframe-filter");
+const tradingStyleFilter = byId("trading-style-filter");
+const STYLE_FRAMES = { CLASSIC_INTRADAY: { bias: "1h", structure: "15m", entry: "5m" }, FAST_SCALPING: { bias: "15m", structure: "5m", entry: "1m" }, SLOWER_INTRADAY: { bias: "1d", structure: "4h", entry: "30m" } };
 let currentUserId = null;
 let archiveChannel = null;
 let activeSeries = null;
@@ -297,7 +299,7 @@ function renderPatternTradePlan(pattern) {
   const plan = pattern?.trade_plan;
   const valid = Boolean(plan && plan.status === "CONDITIONAL" &&
     [plan.entry, plan.tp1, plan.tp2, plan.sl].every(value => Number.isFinite(Number(value))));
-  setText("pattern-plan-status", valid ? "CONDITIONAL · VERIFY MTF" : "WAIT / UNASSESSED");
+  setText("pattern-plan-status", valid ? "CONDITIONAL · " + (plan.direction || "DIRECTION") : "WAIT / UNASSESSED");
   setText("pattern-plan-entry", valid ? formatPrice(plan.entry) : "—");
   setText("pattern-plan-tp1", valid ? formatPrice(plan.tp1) : "—");
   setText("pattern-plan-tp2", valid ? formatPrice(plan.tp2) : "—");
@@ -305,8 +307,9 @@ function renderPatternTradePlan(pattern) {
   setText("pattern-plan-note", valid
     ? "Entry from latest confirmed close; SL and targets from confirmed swing structure. " +
       "R:R TP1 " + plan.risk_reward_1 + ":1 · TP2 " + plan.risk_reward_2 +
-      ":1. Single timeframe only: confirm multi-timeframe alignment and fresh price in CORE."
-    : "No valid confirmed swing geometry for all four levels. The app will not invent Entry, TP1, TP2 or SL.");
+      ":1. MTF " + Object.values(plan.timeframes || {}).join(" / ") + ". Pivot families: " +
+      (plan.pivot_families || []).join(", ") + ". Conditional research levels, not orders."
+    : (plan?.reason || "No valid confirmed multi-timeframe, pivot and structural geometry. Entry, TP1, TP2 and SL remain unavailable.");
 }
 
 function formatPrice(value) {
@@ -384,7 +387,7 @@ async function runPatternScan() {
   const response = await fetch(PATTERN_API_URL + "/v1/scan", {
     method: "POST",
     headers: { "Authorization": "Bearer " + data.session.access_token, "Content-Type": "application/json" },
-    body: JSON.stringify({ symbol: activeSeries.symbol, timeframe: activeSeries.timeframe, limit: 500 }),
+    body: JSON.stringify({ symbol: activeSeries.symbol, timeframe: activeSeries.timeframe, trading_style: tradingStyleFilter?.value || "CLASSIC_INTRADAY", limit: 500 }),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.detail || "Pattern scan request failed (" + response.status + ").");
@@ -411,9 +414,13 @@ async function runPatternScan() {
 async function chooseSeries() {
   if (!seriesIndex.length) return;
   const symbol = (instrumentFilter?.value || seriesIndex[0].symbol).trim().toUpperCase();
-  const timeframe = timeframeFilter?.value && timeframeFilter.value !== "all"
-    ? timeframeFilter.value
-    : (seriesIndex.find(item => item.symbol === symbol)?.timeframe || seriesIndex[0].timeframe);
+  const selectedStyle = tradingStyleFilter?.value || "CLASSIC_INTRADAY";
+  const styleEntry = STYLE_FRAMES[selectedStyle]?.entry || "5m";
+  const availableForSymbol = seriesIndex.filter(item => item.symbol === symbol);
+  const requestedTimeframe = timeframeFilter?.value && timeframeFilter.value !== "all"
+    ? timeframeFilter.value : styleEntry;
+  const timeframe = availableForSymbol.some(item => item.timeframe === styleEntry)
+    ? styleEntry : requestedTimeframe;
   const exists = seriesIndex.some(item => item.symbol === symbol && item.timeframe === timeframe);
   if (!exists) {
     const match = seriesIndex.find(item => item.symbol === symbol);
@@ -487,7 +494,7 @@ async function connectArchive(session) {
   if (scannerEyebrow) scannerEyebrow.textContent = series.length ? "CLOSED CANDLE ARCHIVE CONNECTED" : "NO ARCHIVE HISTORY";
   if (scannerTitle) scannerTitle.textContent = series.length ? "Market data is ready. Detection engine is next." : "No CORE candles found yet.";
   if (scannerCopy) scannerCopy.textContent = series.length
-    ? "Authenticated, provenance-tagged closed candles are available. The detector execution API is not yet connected to this browser interface, so no pattern candidates are being invented."
+    ? "Authenticated closed candles are available. Select a trading style to run its required multi-timeframe pattern and pivot analysis."
     : "Authentication succeeded, but this account has no archived SILENT CORE candle series yet.";
 }
 
@@ -546,6 +553,10 @@ familyButtons.forEach(button => button.addEventListener("click", () => {
     authMessage.textContent = "Could not load selected series: " + (error?.message || "Unknown error");
   }));
 });
+
+tradingStyleFilter?.addEventListener("change", () => chooseSeries().catch(error => {
+  if (authMessage) authMessage.textContent = "Could not apply trading style: " + (error?.message || "Unknown error");
+}));
 
 byId("scan-now-button")?.addEventListener("click", () => runPatternScan().catch(error => {
   setText("scanner-empty-eyebrow", "SCAN UNAVAILABLE");
