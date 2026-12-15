@@ -11,7 +11,7 @@ import json
 import math
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable
+from collections.abc import Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -39,7 +39,7 @@ def _parse_timestamp(value: object, field: str) -> datetime:
     if not isinstance(value, str) or not value:
         raise SupabaseArchiveError(f"Archive row has no valid {field} timestamp.")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
     except ValueError as exc:
         raise SupabaseArchiveError(f"Archive row has an invalid {field} timestamp.") from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
