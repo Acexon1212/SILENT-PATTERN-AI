@@ -45,3 +45,39 @@ Research references (not approved runtime dependencies):
 
 
 QuanTAlib API audit: its Python reversal wrappers expose single-series PP outputs for the pivot families. Full R/S properties are exposed by the C# classes, but integrating the Python package only for PP would not meet our seven/nine-level requirement. SILENT-PATTERN-AI therefore implements the audited formulas natively and keeps QuanTAlib as a formula/reference candidate.
+
+
+## Phase 3 source-audit closure — snapshot 2026-12-15
+
+The current public-source screening pass is complete for the candidate set below. Repository tree snapshots were inspected at the listed commit IDs; licence files were read where present. This closes candidate discovery, feature inventory, licence triage and initial integration disposition. It does **not** mean every algorithm has been independently validated or that every candidate is safe to copy.
+
+| # | Candidate | Audited source snapshot | Licence finding | Final Phase 3 disposition |
+|---:|---|---|---|---|
+| 1 | TA-Lib | `TA-Lib/ta-lib@d1af685` | BSD-style licence verified | Keep optional TA-Lib adapter; retain attribution; parity and real-market validation remain separate gates. |
+| 2 | OHLC Candlestick Patterns | `przemyslawbak/OHLC_Candlestick_Patterns@12a5ed2` | MIT verified | Reference only; C#/.NET 8 integration cost; no code copied. |
+| 3 | TrendLib | `GAIINAPP/TrendLib@6372088` | Apache-2.0 verified | Reference only; Rust/Python interface and platform/runtime review required before adoption. |
+| 4 | yfinance-ta-patterns | `eminsk/yfinance-ta-patterns@67603a1` | MIT verified | Reference only; bundled Yahoo data and strategy backtest are not the SILENT CORE data path; heuristic score is not probability. |
+| 5 | stock-pattern | `BennyThadikaran/stock-pattern@85c710d` | GPL-3.0 verified | Reference only; copyleft compatibility and pivot/look-ahead semantics prevent direct reuse without a separate approval. |
+| 6 | pt-lib | `tan-yang/pt-lib@0e6b590` | GPL-3.0 verified | Reference only; same copyleft gate; pivot delay and look-ahead need independent review. |
+| 7 | TradingPatternScanner | `white07S/TradingPatternScanner@57e5396` | CC BY-NC-SA 4.0 verified | Noncommercial/share-alike reference only; reported accuracy is synthetic-data evidence, not market validation. Do not incorporate into a commercial/distributed codebase without permission and licence review. |
+| 8 | Precise Patterns | `BennyThadikaran/precise-patterns@e92e10c` | GPL-3.0 verified | Reference only; WIP/storage limitations and copyleft gate. |
+| 9 | Chart Pattern Backtester | unavailable | Unverified | Retain in register; GitHub tree endpoint returns 404. No features, licence or tests are claimed verified. |
+| 10 | HarmonicPatterns | `djoffrey/HarmonicPatterns@1e0cd81` | MIT verified | Research reference; harmonic/ZigZag repaint and D-point confirmation must be independently tested before adapter approval. |
+| 11 | Open Harmonics Pine | `dr-lobo/open-harmonics-pine@ab17e72` | MPL-2.0 verified | Pine reference only; source attribution and file-level MPL obligations must be reviewed before any adaptation. |
+| 12 | Smart Money Concepts | `gabrielkoerich/smart-money-concepts@fba2d8d` | No root licence file found in inspected tree | No code reuse; default copyright applies unless owner grants permission. TypeScript tests exist, but tests do not replace a licence. |
+| 13 | SMC Zones Pine | `allanninal/smc-zones-pine@f8f37a9` | PolyForm Noncommercial 1.0.0 verified | Noncommercial reference only; no code reuse in a commercial product without separate permission. |
+| 14 | QuantLab | `sefaav/QuantLab@b934bb1` | MIT verified | Quantitative-research reference; do not import wholesale. Its own experiments and metrics require independent reproduction. |
+| 15 | Daru Quant Research Framework | `DaruFinance/quant-research-framework@9418295` | Apache-2.0 verified | Quantitative-research reference; module/market scope and Python/Rust parity require reproduction before adoption. |
+| 16 | Event-Driven Backtester | `Jenak26/event-driven-backtester@857136d` | MIT verified | Event-driven research reference; reproduce fill, cursor and out-of-sample semantics before any use. |
+| 17 | QuanTAlib | `mihakralj/QuanTAlib@c6ffb9f` | Apache-2.0 verified | Pivot formula/API reference only; no runtime dependency because the audited Python wrappers did not expose the full support/resistance level set required. |
+
+### Phase 3 selection decision
+
+- **Retained:** all 17 candidates; none removed.
+- **Current optional adapter:** TA-Lib candlestick adapter only, still subject to installed-wrapper parity and real closed-market data tests.
+- **Native implementation:** pivot formulas are implemented in this repository using the audited QuanTAlib formulas as a reference; no QuanTAlib runtime dependency.
+- **Not approved for code reuse:** GPL-3.0, CC BY-NC-SA, PolyForm Noncommercial, MPL-2.0, and the no-licence Smart Money Concepts source unless the exact legal/permission requirements are separately satisfied.
+- **Unavailable:** candidate #9 remains registered but cannot be technically or legally assessed until a valid repository is identified.
+- **No candidate's reported accuracy, strategy return or README claim is treated as independently proven by this audit.** Synthetic test results are not market evidence.
+
+Phase 3 is complete as a research and candidate-selection checkpoint. Algorithm-specific causality, parity and genuine-market validation remain implementation/test gates in later detector and validation checkpoints.
