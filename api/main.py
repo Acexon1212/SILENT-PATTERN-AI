@@ -242,6 +242,7 @@ def scan_patterns(
         patterns, pivot_zones, stale=stale, candle_count=len(candles),
         validation_registry=validated_pattern_registry,
     )
+    pattern_signal = evidence_meter
     # Meter evidence is provisional. Trade plans remain withheld until
     # confirmed structure and pivot geometry produce valid Entry/TP1/TP2/SL.
     for pattern in patterns:
