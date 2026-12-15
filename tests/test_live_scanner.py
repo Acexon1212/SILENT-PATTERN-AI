@@ -1,16 +1,39 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime
 
 import pytest
 
 from silent_pattern_ai.detectors import EvaluationContext
 from silent_pattern_ai.live_scanner import LivePatternScanner
-from silent_pattern_ai.models import PatternEvidence, SignalStatus
+from silent_pattern_ai.models import Candle, PatternEvidence, SignalStatus
 from silent_pattern_ai.registry import DetectorRegistry
 from silent_pattern_ai.supabase_realtime import ArchiveDelivery, ArchiveDeliveryKind
-from tests.test_supabase_realtime import archived
+def archived(minute: int):
+    opened = datetime(2026, 12, 15, 20, minute, tzinfo=UTC)
+    closed = datetime(2026, 12, 15, 20, minute + 5, tzinfo=UTC)
+    candle = Candle(
+        symbol="BTCUSD",
+        timeframe="5m",
+        opened_at=opened,
+        closed_at=closed,
+        open=100,
+        high=105,
+        low=99,
+        close=103,
+        volume=None,
+        tick_volume=12,
+        volume_source="TICK_COUNT",
+    )
+    return __import__("silent_pattern_ai.supabase_archive", fromlist=["ArchivedCandle"]).ArchivedCandle(
+        candle=candle,
+        provider="BiQuote",
+        feed="BiQuote",
+        observed_at=closed,
+        close_evidence="PROVIDER_ISOPEN_FALSE",
+        idempotency_key=f"BiQuote|BTCUSD|5m|{opened.isoformat()}",
+    )
 
 
 class ConfirmedDetector:
