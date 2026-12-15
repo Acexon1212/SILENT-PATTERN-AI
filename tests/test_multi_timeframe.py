@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-import silent_pattern_ai.multi_timeframe as mtf
+from silent_pattern_ai import multi_timeframe as mtf
 from silent_pattern_ai.models import Candle
 
 
