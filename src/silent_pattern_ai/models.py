@@ -26,7 +26,9 @@ class Candle:
     high: float
     low: float
     close: float
-    volume: float
+    volume: float | None = None
+    tick_volume: float | None = None
+    volume_source: str | None = None
 
     @property
     def is_timezone_aware(self) -> bool:
