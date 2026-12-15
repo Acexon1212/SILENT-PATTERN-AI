@@ -5,9 +5,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from .coverage import CoverageReport
 from .directional_meter import DirectionalMeter, build_directional_meter
 from .market_structure import analyze_market_structure
-from .models import Candle
+from .models import Candle, PatternEvidence, SignalStatus
 
 DEFAULT_TIMEFRAMES = ("1d", "4h", "1h", "15m", "5m")
 
@@ -22,6 +23,13 @@ class TimeframeEvidence:
     structure_regime: str | None
     last_break_direction: str | None
     limitations: tuple[str, ...] = ()
+    provider: str | None = None
+    coverage_status: str = "UNASSESSED"
+    gap_count: int = 0
+    freshness: str = "UNASSESSED"
+    age_seconds: float | None = None
+    session_alignment: str = "UNASSESSED"
+    confirmed_patterns: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +54,8 @@ def analyze_multi_timeframe(
     minimum_bars: int = 5,
     left_bars: int = 2,
     right_bars: int = 2,
+    coverage_by_timeframe: Mapping[str, CoverageReport] | None = None,
+    pattern_evidence_by_timeframe: Mapping[str, Sequence[PatternEvidence]] | None = None,
 ) -> MultiTimeframeAnalysis:
     """Compare closed-bar structure across D1/4H/1H/15M/5M by default.
 
@@ -82,6 +92,8 @@ def analyze_multi_timeframe(
         raise ValueError("at least one required timeframe must contain candles")
     symbol = next(iter(available_symbols))
 
+    normalized_coverage = {key.strip().lower(): value for key, value in (coverage_by_timeframe or {}).items()}
+    normalized_patterns = {key.strip().lower(): value for key, value in (pattern_evidence_by_timeframe or {}).items()}
     evidence: list[TimeframeEvidence] = []
     for timeframe in normalized_required:
         candles = normalized_data.get(timeframe)
@@ -89,6 +101,8 @@ def analyze_multi_timeframe(
             evidence.append(TimeframeEvidence(
                 timeframe, "MISSING", "UNAVAILABLE", None, 0, None, None,
                 ("No candle history supplied for this timeframe.",),
+                provider=normalized_coverage.get(timeframe).provider if timeframe in normalized_coverage else None,
+                coverage_status=normalized_coverage.get(timeframe).status if timeframe in normalized_coverage else "MISSING",
             ))
             continue
         if any(candle.timeframe.strip().lower() != timeframe for candle in candles):
@@ -99,6 +113,17 @@ def analyze_multi_timeframe(
         result = analyze_market_structure(
             candles, as_of=as_of, left_bars=left_bars, right_bars=right_bars
         )
+        coverage = normalized_coverage.get(timeframe)
+        if coverage is not None and coverage.status != "READY":
+            evidence.append(TimeframeEvidence(
+                timeframe, coverage.status, "UNAVAILABLE", latest, len(candles),
+                result.regime, None, coverage.limitations,
+                provider=coverage.provider, coverage_status=coverage.status,
+                gap_count=coverage.gap_count, freshness=coverage.freshness,
+                age_seconds=coverage.age_seconds,
+                session_alignment=coverage.session_alignment,
+            ))
+            continue
         if len(candles) < minimum_bars:
             evidence.append(TimeframeEvidence(
                 timeframe, "INSUFFICIENT_HISTORY", "UNAVAILABLE", latest,
@@ -152,7 +177,8 @@ def analyze_multi_timeframe(
             "NEUTRAL, MIXED, missing or short-history evidence produces WAIT.",
             "The five-state meter is a weighted evidence gauge, not a probability or prediction.",
             "Missing frames reduce meter coverage; a directional reading does not override WAIT.",
-            "Freshness calendars, session alignment and provider coverage are not inferred.",
+            "Provider provenance, gap counts, freshness and session alignment are included only when caller-supplied coverage reports are provided.",
+            "Confirmed institutional/harmonic labels are displayed separately and do not add duplicate directional votes.",
             "This is structural confluence evidence, not an entry or trade recommendation.",
         ),
     )
