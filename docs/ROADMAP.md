@@ -2,27 +2,43 @@
 
 | Checkpoint | Deliverable | Status |
 |---|---|---|
-| 1 | Register the 16 research candidates | COMPLETE |
+| 1 | Register the 16 research candidates | COMPLETE — all retained |
 | 2 | Initial public-source and licence triage | INITIAL PASS — recheck before integration |
 | 3 | Core package, shared models and repository documentation | COMPLETE |
-| 4 | Full source, licence, dependency and maintenance audit | PENDING |
+| 4 | Feature inventory across all 16 repositories | COMPLETE — see REPOSITORY_FEATURE_AUDIT.md |
 | 5 | Candle integrity, closed-bar and no-look-ahead test suite | FOUNDATION COMPLETE |
-| 6 | Independent real-market detector evaluation | PENDING — genuine OHLCV dataset required |
-| 7 | Cost-aware backtest and statistical validation harness | FOUNDATION ONLY |
-| 8 | Final algorithm/dependency selection | PENDING |
-| 9 | Detector integrations and normalized evidence | FIRST NATIVE ENGULFING DETECTOR IMPLEMENTED |
-| 10 | Unified ranking and risk-level logic | PENDING |
-| 11 | Research application interface | PENDING |
-| 12 | Full regression, security and documentation review | PENDING |
+| 6 | Native engulfing detector and optional TA-Lib adapter | IMPLEMENTED — verify latest CI and runtime parity |
+| 7 | Chronological detector replay | IMPLEMENTED — genuine-market dataset replay pending |
+| 8 | Strategy backtesting engine contract and execution semantics | NEXT |
+| 9 | Minimal event-driven backtesting vertical slice | PENDING |
+| 10 | Cost-aware accounting, portfolio and risk metrics | PENDING |
+| 11 | Walk-forward, out-of-sample and robustness diagnostics | PENDING |
+| 12 | Remaining detector families: classical, harmonic, SMC/ICT | PENDING — source/licence/causality gates apply |
+| 13 | Unified evidence, confluence, ranking and level proposals | PENDING |
+| 14 | Research application interface and reports | PENDING |
+| 15 | Genuine-market detector and strategy evaluation | PENDING — traceable datasets required |
+| 16 | Full regression, security, licence and documentation review | PENDING |
 
-## Current detector
+## Current detector work
 
-The first native detector is a strict two-candle body-engulfing recognizer. It requires two fully closed candles and reports a detector-specific pattern observation only. It does not generate entries, targets, stops, or profitability claims.
+The native two-candle body-engulfing recognizer remains the baseline. An optional TA-Lib `CDLENGULFING` adapter has also been added as a separate implementation. The adapter must pass its optional-dependency tests and parity checks before it is considered verified.
 
-## Replay status
+## Detector replay
 
-A chronological replay harness now evaluates a detector using only the candle prefix available at each close. It validates the input series and records timestamped observations. This establishes replay mechanics, not trading performance. Genuine market OHLCV replay remains pending until a traceable dataset is supplied or acquired.
+The chronological replay harness exposes only candle prefixes available at each decision time. It is a detector-causality tool, not a trading simulation. Controlled unit tests do not establish real-market detection quality. Genuine market OHLCV replay remains pending.
 
-## Current gate
+## Newly authorised strategy research
 
-Unit tests establish implementation behaviour only. No historical market performance, accuracy, or profitability claim is approved. A separate cost-aware strategy backtester is still required.
+Strategy profitability backtesting is now part of the project roadmap. It will be implemented as a separate, strategy-agnostic research subsystem, not mixed into detector replay.
+
+The first backtesting milestone is the contract and semantics:
+- point-in-time data access;
+- strategy signal timing;
+- next-bar execution and fill assumptions;
+- order, portfolio, cash and position lifecycle;
+- fees, spread and slippage;
+- reproducible experiment metadata.
+
+Then implement a minimal event-driven engine with tests. Walk-forward, untouched out-of-sample, bootstrap/permutation, Monte Carlo and overfitting diagnostics follow in later checkpoints.
+
+No live broker connection or live order execution is included. Historical backtest results must be labelled simulated and conditional, and negative results must be retained.
