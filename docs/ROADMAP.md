@@ -9,15 +9,17 @@
 | 5 | Candle integrity, closed-bar and no-look-ahead test suite | FOUNDATION COMPLETE |
 | 6 | Native engulfing detector and optional TA-Lib adapter | IMPLEMENTED — verify latest CI and runtime parity |
 | 7 | Chronological detector replay | IMPLEMENTED — genuine-market dataset replay pending |
-| 8 | Strategy backtesting engine contract and execution semantics | NEXT |
-| 9 | Minimal event-driven backtesting vertical slice | PENDING |
-| 10 | Cost-aware accounting, portfolio and risk metrics | PENDING |
-| 11 | Walk-forward, out-of-sample and robustness diagnostics | PENDING |
-| 12 | Remaining detector families: classical, harmonic, SMC/ICT | PENDING — source/licence/causality gates apply |
-| 13 | Unified evidence, confluence, ranking and level proposals | PENDING |
-| 14 | Research application interface and reports | PENDING |
-| 15 | Genuine-market detector and strategy evaluation | PENDING — traceable datasets required |
-| 16 | Full regression, security, licence and documentation review | PENDING |
+| 8 | Inspect SILENT CORE live-feed/API and define read-only integration | NEXT — prerequisite |
+| 9 | Normalize SILENT CORE candle events and persist traceable candle history | PENDING |
+| 10 | Strategy backtesting engine contract and execution semantics | PENDING — after data contract |
+| 11 | Minimal event-driven backtesting vertical slice | PENDING |
+| 12 | Cost-aware accounting, portfolio and risk metrics | PENDING |
+| 13 | Walk-forward, out-of-sample and robustness diagnostics | PENDING |
+| 14 | Remaining detector families: classical, harmonic, SMC/ICT | PENDING — source/licence/causality gates apply |
+| 15 | Unified evidence, confluence, ranking and level proposals | PENDING |
+| 16 | Research application interface and reports | PENDING |
+| 17 | Genuine-market detector and strategy evaluation | PENDING — traceable SILENT CORE data required |
+| 18 | Full regression, security, licence and documentation review | PENDING |
 
 ## Current detector work
 
