@@ -11,10 +11,10 @@
 | 7 | Chronological detector replay | IMPLEMENTED — genuine-market dataset replay pending |
 | 8 | Inspect SILENT CORE live-feed/API and define read-only integration | RESEARCH COMPLETE — bridge implementation pending |
 | 9 | Normalize SILENT CORE candle events and persist traceable candle history | PARTIALLY VERIFIED — authenticated sign-in and 590 owner-scoped closed BiQuote candles observed; private watcher delivery and dashboard public-access setting still unverified |
-| 10 | Strategy backtesting engine contract and execution semantics | CONTRACT IMPLEMENTED — review/CI pending; no historical strategy run performed |
-| 11 | Minimal event-driven backtesting vertical slice | PENDING |
-| 12 | Cost-aware accounting, portfolio and risk metrics | PENDING |
-| 13 | Walk-forward, out-of-sample and robustness diagnostics | PENDING |
+| 10 | Strategy backtesting engine contract and execution semantics | IMPLEMENTED — CI verified; no historical strategy run performed |
+| 11 | Minimal event-driven backtesting vertical slice | IMPLEMENTED — CI verified; fixture tests only |
+| 12 | Cost-aware accounting, portfolio and risk metrics | IMPLEMENTED — CI verified; fixture tests only |
+| 13 | Walk-forward, out-of-sample and robustness diagnostics | IMPLEMENTED — CI pending; no historical strategy run performed |
 | 14 | Remaining detector families: classical, harmonic, SMC/ICT | IMPLEMENTED — Shark/Cypher added; broader market validation remains in checkpoint 17 |
 | 15 | Unified evidence, confluence, ranking and level proposals | IN PROGRESS — MTF alignment and causal live-scanner orchestration foundation added; validated ranking and level proposals pending |
 | 16 | Research application interface and reports | PENDING |
@@ -337,3 +337,21 @@ Portfolio snapshots expose session drawdown and consecutive losing closed trades
 ## Verification update — CI passed
 
 GitHub Actions run #266 on commit `1f0008f1ed130c4c300c59e9f940bbab0aef0865` succeeded: **177 tests passed** and Ruff reported **All checks passed**. These are controlled software tests only, not a strategy performance experiment or market-effectiveness validation.
+
+
+## Checkpoint 13 — chronological validation and robustness diagnostics (implementation added; CI pending)
+
+Added `src/silent_pattern_ai/validation.py`, `tests/test_validation.py` and
+`docs/CHECKPOINT_13_VALIDATION.md`.
+
+- Chronological untouched holdout split with explicit embargo.
+- Expanding and rolling walk-forward folds with fixed, non-overlapping test windows.
+- Seeded percentile bootstrap confidence interval for caller-supplied observations.
+- Seeded Monte Carlo resampling of caller-supplied period returns, with terminal-equity
+  and maximum-drawdown percentiles.
+- Explicit limits: IID resampling does not preserve serial dependence, volatility
+  clustering or regime changes; these outputs are scenario diagnostics, not forecasts.
+- No candle data was fetched, no strategy was run, and no historical strategy
+  backtest or profitability experiment was performed.
+- CI run #271 passed all 186 tests but Ruff found two style findings; those are being
+  corrected before the checkpoint is marked verified.
