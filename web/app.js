@@ -352,6 +352,37 @@ function renderPatternTradePlan(pattern) {
     }
     if (!levels.length) pivotNode.textContent = "Daily pivot levels unavailable; no pivot-based plan can qualify.";
   }
+
+  const contextNode = byId("pattern-market-context");
+  if (contextNode) {
+    contextNode.replaceChildren();
+    const context = activeScan?.market_context;
+    if (context && context.status !== "WAIT") {
+      const rows = [
+        ["ADX", context.adx == null ? "—" : context.adx + " · " + (context.trend_strength_context_only || "CONTEXT")],
+        ["DMI", (context.dmi_bias || "—") + " · +DI " + (context.plus_di ?? "—") + " / −DI " + (context.minus_di ?? "—")],
+      ];
+      const flow = context.flow || {};
+      if (flow.poc != null) rows.push(["POC", formatPrice(flow.poc) + " · candle-volume proxy"]);
+      if (flow.cvd_proxy_percent != null) rows.push(["CVD PROXY", Number(flow.cvd_proxy_percent).toFixed(1) + "% · not true order flow"]);
+      if (flow.anchored_vwap != null) rows.push(["ANCHORED VWAP", formatPrice(flow.anchored_vwap)]);
+      for (const [label, value] of rows) {
+        const row = document.createElement("div");
+        row.className = "market-context-row";
+        const key = document.createElement("span");
+        key.textContent = label;
+        const val = document.createElement("strong");
+        val.textContent = value;
+        row.append(key, val);
+        contextNode.appendChild(row);
+      }
+      const note = document.createElement("small");
+      note.textContent = (context.limitations || []).join(" ");
+      contextNode.appendChild(note);
+    } else {
+      contextNode.textContent = context?.reason || "Volume fields unavailable or candle history too short.";
+    }
+  }
 }
 
 function formatPrice(value) {
