@@ -11,7 +11,6 @@ from math import isfinite
 from .market_structure import MarketStructureResult
 from .models import Candle
 
-
 STYLE_TIMEFRAMES = {
     "CLASSIC_INTRADAY": {"bias": "1h", "structure": "15m", "entry": "5m"},
     "FAST_SCALPING": {"bias": "15m", "structure": "5m", "entry": "1m"},
