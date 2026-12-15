@@ -310,6 +310,48 @@ function renderPatternTradePlan(pattern) {
       ":1. MTF " + Object.values(plan.timeframes || {}).join(" / ") + ". Pivot families: " +
       (plan.pivot_families || []).join(", ") + ". Conditional research levels, not orders."
     : (plan?.reason || "No valid confirmed multi-timeframe, pivot and structural geometry. Entry, TP1, TP2 and SL remain unavailable.");
+
+  const mtfNode = byId("pattern-mtf-status");
+  if (mtfNode) {
+    mtfNode.replaceChildren();
+    const frames = activeScan?.timeframes || {};
+    const states = activeScan?.timeframe_status || {};
+    for (const [role, frame] of Object.entries(frames)) {
+      const item = document.createElement("span");
+      const state = states[frame];
+      item.className = "plan-context-item " + (state?.available && !state?.stale ? "ready" : "waiting");
+      item.textContent = role.toUpperCase() + " · " + frame + " · " +
+        (state?.stale ? "STALE" : state?.available ? "READY" : "MISSING");
+      mtfNode.appendChild(item);
+    }
+    if (!Object.keys(frames).length) mtfNode.textContent = "Run a scan to inspect timeframe alignment.";
+    if (plan?.mtf) {
+      const alignment = document.createElement("small");
+      alignment.textContent = "Bias: " + (plan.mtf.bias || "—") +
+        " · Structure: " + (plan.mtf.structure || "—") +
+        (plan.premium_discount ? " · " + plan.premium_discount.location : "");
+      mtfNode.appendChild(alignment);
+    }
+  }
+  const pivotNode = byId("pattern-pivot-levels");
+  if (pivotNode) {
+    pivotNode.replaceChildren();
+    const levels = activeScan?.pivot_levels || [];
+    const families = [...new Set(levels.map(level => level.family))];
+    for (const family of families) {
+      const group = document.createElement("div");
+      group.className = "pivot-family";
+      const name = document.createElement("strong");
+      name.textContent = family;
+      const values = document.createElement("span");
+      values.textContent = levels.filter(level => level.family === family &&
+        ["P", "S1", "R1"].includes(level.level))
+        .map(level => level.level + " " + formatPrice(level.price)).join(" · ");
+      group.append(name, values);
+      pivotNode.appendChild(group);
+    }
+    if (!levels.length) pivotNode.textContent = "Daily pivot levels unavailable; no pivot-based plan can qualify.";
+  }
 }
 
 function formatPrice(value) {
@@ -394,6 +436,7 @@ async function runPatternScan() {
   activeScan = result;
   latestPatterns = Array.isArray(result.patterns) ? result.patterns : [];
   renderPatternMeter(result);
+  renderPatternTradePlan(latestPatterns[0] || null);
   const stale = result.status === "STALE_DATA";
   setText("scanner-empty-eyebrow", stale ? "STALE ARCHIVE" : "NATIVE DETECTOR RESULT");
   setText("scanner-empty-title", stale ? "Historical findings only." :
