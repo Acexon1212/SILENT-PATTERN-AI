@@ -62,3 +62,16 @@ The 16-candidate audit found no documented complete formula-based pivot-point im
 Before implementing this module, verify QuanTAlib's Python API and formula/period semantics. The planned analysis hierarchy is D1/4H bias, H1 trend/levels, 15M setup confirmation and 5M entry refinement; 2M/1M are optional only if the SILENT CORE feed supports them. A qualified plan must include Entry, TP1, TP2 and SL from actual structure and confluence, otherwise WAIT. See `docs/PIVOT_POINT_RESEARCH.md`.
 
 This research is separate from the SILENT CORE live-data bridge. No pivot dependency or strategy logic has been integrated yet.
+
+
+## Pivot module implementation update
+
+Added `src/silent_pattern_ai/pivot_points.py` and `tests/test_pivot_points.py`:
+- Native Classic, Fibonacci, Camarilla, Woodie and DeMark pivot formulas.
+- Timezone-aware `as_of` guard rejects a source candle that has not closed.
+- Source symbol/timeframe/open/close timestamps are retained in the result.
+- Trade-plan geometry helper selects two valid targets and calculates risk/reward; it does not generate a trade signal or fabricate levels.
+
+QuanTAlib's Python wrappers return only the central PP series for the audited pivot methods, while its C# classes expose full support/resistance outputs. It is therefore retained as a formula reference, not added as a runtime dependency. Formula implementation and tests are committed; GitHub Actions verification is pending.
+
+Still outstanding: calendar-session construction for D1/W1 pivots, instrument-specific session/timezone rules, multi-timeframe aggregation/alignment, market-structure-derived entry/SL/TP candidates, and integration with actual SILENT CORE closed candles. The calculator must receive the previous completed session candle, not a forming bar or an arbitrary lower-timeframe bar.
