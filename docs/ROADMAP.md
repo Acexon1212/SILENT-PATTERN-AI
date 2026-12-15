@@ -218,3 +218,16 @@ The engine does not assume a fixed stale-data threshold or instrument session ca
 ### Phase 7 — five-state directional meter (implementation added; CI pending)
 
 Added a weighted directional gauge to the multi-timeframe result: STRONG_SELL, SELL, NEUTRAL, BUY and STRONG_BUY. Scores range from -100 to +100; D1/4H/1H receive more weight than 15M/5M. The gauge may move as new closed-candle evidence arrives; it is not a probability or prediction. Coverage is reported separately, and missing/short frames keep overall readiness at WAIT even when the available evidence produces a directional label. Controlled tests now cover score, conflict and coverage. Provider provenance, session coverage, gap counts and freshness remain to be implemented with explicit caller-supplied calendars/metadata.
+
+
+### Phase 7 — provenance, coverage and evidence integration (CI verified)
+
+Added `src/silent_pattern_ai/coverage.py` with caller-supplied provider/feed provenance, expected candle cadence, maximum-age freshness checks, gap/overlap/future-candle detection, and optional explicit session-window alignment. No universal stale threshold or exchange calendar is inferred.
+
+`analyze_multi_timeframe` now accepts per-timeframe coverage reports. STALE, INCOMPLETE, INVALID and MISSING data cannot count as READY directional evidence, so they force the overall result to WAIT. Provider, gap count, age, freshness and session alignment are exposed for each timeframe. Without a supplied coverage report, these fields remain UNASSESSED.
+
+The MTF result also exposes confirmed institutional/harmonic pattern labels per timeframe. Only CONFIRMED, matching-symbol/timeframe evidence observed no later than `as_of` is included. Developing/future evidence is excluded. Pattern labels remain separate from the directional meter and do not create extra directional votes, avoiding double-counting.
+
+Verification: GitHub Actions run #169 succeeded on commit `6d5c66fc77aec485d15bafee4b53338db65bdbac`: **125 tests passed** and Ruff reported **All checks passed**. This validates controlled implementation mechanics, not genuine-market predictive accuracy, live provider authentication or profitability.
+
+Phase 7 is now materially expanded but remains separate from the SILENT CORE live bridge (checkpoint 9), independent detector replay on genuine archives (checkpoint 17), and trade-plan generation (checkpoint 8).
