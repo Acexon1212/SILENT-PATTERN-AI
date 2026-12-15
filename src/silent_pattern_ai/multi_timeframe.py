@@ -56,6 +56,7 @@ def analyze_multi_timeframe(
     right_bars: int = 2,
     coverage_by_timeframe: Mapping[str, CoverageReport] | None = None,
     pattern_evidence_by_timeframe: Mapping[str, Sequence[PatternEvidence]] | None = None,
+    bias_timeframes: tuple[str, ...] | None = None,
 ) -> MultiTimeframeAnalysis:
     """Compare closed-bar structure across D1/4H/1H/15M/5M by default.
 
@@ -159,8 +160,11 @@ def analyze_multi_timeframe(
         tuple((item.timeframe, item.status, item.bias) for item in evidence)
     )
     by_timeframe = {item.timeframe: item for item in evidence}
-    higher = [by_timeframe[key] for key in ("1d", "4h", "1h") if key in by_timeframe]
-    if len(higher) < 3 or any(item.status != "READY" for item in higher):
+    normalized_bias = tuple(item.strip().lower() for item in (bias_timeframes or ("1d", "4h", "1h")))
+    if not normalized_bias or any(item not in normalized_required for item in normalized_bias):
+        raise ValueError("bias timeframes must be a non-empty subset of required timeframes")
+    higher = [by_timeframe[key] for key in normalized_bias]
+    if any(item.status != "READY" for item in higher):
         higher_bias = "UNAVAILABLE"
     else:
         higher_directions = {item.bias for item in higher}
