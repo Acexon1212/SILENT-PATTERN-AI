@@ -1,6 +1,6 @@
 # Pivot-point and multi-timeframe research
 
-**Status:** Formula/API audit completed; native pivot calculator and geometry helper implemented. Timeframe/session selection and live-data integration remain pending.
+**Status:** Formula/API audit completed; native pivot calculator, completed-session aggregation, completed-period aggregation and trade-plan geometry helper implemented and CI-verified. Instrument calendars and SILENT CORE live-data integration remain separate.
 
 ## Question
 
@@ -95,11 +95,11 @@ Implemented in `src/silent_pattern_ai/pivot_points.py`:
 - Source-candle timestamp provenance and an explicit timezone-aware `as_of` cutoff. A candle closing after `as_of` is rejected.
 - Trade-plan geometry helper selects the two nearest valid target levels and calculates risk/reward, but does not invent or discover entry, stop, or target levels.
 
-Unit tests are in `tests/test_pivot_points.py`. GitHub Actions run #58 passed: 54 tests passed and Ruff reported all checks passed. These are formula and geometry tests only; they do not test market effectiveness, multi-timeframe alignment, session construction, or live SILENT CORE data.
+Unit tests are in `tests/test_pivot_points.py` and `tests/test_sessions.py`. GitHub Actions run #85 passed: 72 tests passed and Ruff reported all checks passed. The pivot suite includes non-symmetric hand-calculated fixtures for all five methods and all DeMark branches. The session suite covers completed-session and weekly aggregation, continuity, missing/duplicate/overlapping/mixed bars, invalid OHLCV, cutoff enforcement, DST-offset handling, market-closure gaps and aggregate-to-pivot causality. These tests verify formulas, data integrity and causal aggregation; they do not establish market effectiveness, instrument-calendar correctness, multi-timeframe signal quality or live SILENT CORE operation.
 
 ### Important integration boundary
 
-The calculator receives a source candle. It does not yet aggregate raw intraday bars into completed daily/weekly sessions or decide which session applies to each instrument. That requires a separate, explicit market-session calendar and the SILENT CORE bridge. Daily pivots must use the previous completed daily session; weekly pivots must use the previous completed week. A generic previous 1H/4H bar must never be silently substituted for a daily/weekly session candle.
+The calculator receives a completed source candle. The separate `sessions.py` module now aggregates raw intraday bars into a fully covered completed session and completed session candles into a larger period such as a week. It does not decide which session applies to each instrument: the caller must supply explicit market-session windows and expected source intervals. Daily pivots must use the previous completed daily session; weekly pivots must use the previous completed week. A generic previous 1H/4H bar must never be silently substituted for a daily/weekly session candle.
 
 The trade-plan helper is a geometry validator only. The eventual signal engine must source entry triggers, invalidation stops and target candidates from closed-candle market structure and validated pivot/S/R confluence. If fewer than two valid targets or no valid stop exists, it returns no plan / WAIT.
 
@@ -120,8 +120,8 @@ Durations and continuity are checked in UTC, including across daylight-saving of
 
 A completed daily candle can now be built from a fully covered intraday sequence. A weekly candle can be built from the expected completed daily sessions, including market-closure gaps, with one matching candle required for every expected session. Both can be passed into `calculate_pivot_levels`. The pivot calculator still enforces `source_closed_at <= as_of`. This is a reusable aggregation primitive, not a live SILENT CORE feed integration and not a complete exchange-calendar service.
 
-Tests cover complete aggregation, OHLCV aggregation, forming-session rejection, gaps, duplicates/overlaps, partial bars, naive timestamps, cutoff enforcement, a DST offset transition, weekly aggregation across market closures, missing weekly sessions, and the aggregate-to-pivot causal path.
+Tests cover complete aggregation, OHLCV aggregation, forming-session rejection, gaps, duplicates, out-of-order/mixed series, partial bars, naive timestamps, non-finite values, negative volume, cutoff enforcement, a DST offset transition, weekly aggregation across market closures, missing weekly sessions, overlapping/mismatched expected sessions, and the aggregate-to-pivot causal path.
 
 ### Phase 4 boundary
 
-The native formula and completed-session aggregation layer is implemented and CI-verified. Market-specific calendar definitions, actual SILENT CORE candle ingestion, weekly holiday calendars and live MTF signal generation remain outside this phase and belong to the SILENT CORE integration / multi-timeframe analysis checkpoints. No trade signal or entry/stop/target is inferred by the pivot calculator.
+The native formula and completed-session aggregation layer is implemented and CI-verified (72 tests passed; Ruff clean in workflow run #85). Market-specific calendar definitions, actual SILENT CORE candle ingestion, weekly holiday calendars and live MTF signal generation remain outside this phase and belong to the SILENT CORE integration / multi-timeframe analysis checkpoints. No trade signal or entry/stop/target is inferred by the pivot calculator.
