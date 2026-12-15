@@ -19,6 +19,7 @@ from typing import Any
 
 from silent_pattern_ai.supabase_archive import ArchivedCandle, SupabaseArchiveReader
 
+
 class ArchiveDeliveryKind(StrEnum):
     INITIAL_SNAPSHOT = "INITIAL_SNAPSHOT"
     INCREMENTAL = "INCREMENTAL"
