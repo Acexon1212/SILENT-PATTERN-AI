@@ -269,3 +269,23 @@ Tests cover long and short plans, mixed/incomplete MTF rejection, insufficient r
 - Do not claim complete live integration or market effectiveness until these checks pass.
 
 The archive is research-only. It does not place orders, and this work is not strategy backtesting or detector-performance evidence.
+
+
+### Checkpoint 9 — private Realtime consumer and archive recovery (implementation added; CI pending)
+
+- Added `src/silent_pattern_ai/supabase_realtime.py` using the official asynchronous Supabase Python client through an optional pinned `realtime` extra (`supabase==2.34.2`). The base detector package remains dependency-free.
+- The watcher joins only `user:<verified-user-id>:market-candles` as a private channel and listens for `candles_archived`.
+- Broadcast payloads are treated only as wake-up hints. Candle contents are always read from the owner-scoped durable REST archive.
+- Added cursor-based REST reads to `SupabaseArchiveReader`: initial warm start retrieves the latest 500; subsequent fetches retrieve rows with `opened_at > cursor` in ascending pages of up to 1,000.
+- The watcher performs an initial archive sync, wakes immediately on broadcast, polls periodically even without broadcasts, refreshes the JWT through a caller-supplied token provider, and reconnects with bounded exponential backoff. Reconnect recovery resumes from the last delivered candle timestamp.
+- Callback handlers may be synchronous or asynchronous. One watcher instance handles one symbol/timeframe; a supervisor can run multiple series.
+- Added tests with injected fake Realtime clients and archive readers. They test private topic selection, auth-token propagation, notification-triggered cursor reads, delivery ordering and cleanup. Tests are controlled mechanics fixtures, not live Supabase or market-data validation.
+- Supabase's current Realtime Replay feature was reviewed (GA 2026-12-11). The producer does not persist websocket broadcasts, and Replay has finite retention/limits; it is not the durable recovery mechanism. The candle table remains the source of truth.
+- Setup and usage are documented in `docs/SUPABASE_REALTIME_WATCHER.md`.
+
+Still required before calling checkpoint 9 live-verified:
+- CI must pass for the cursor reader and watcher.
+- Configure and verify Auth redirect URLs and disable Realtime **Allow public access** in the Supabase dashboard.
+- Run a real authenticated browser sign-in, archive a BiQuote closed candle, and verify it is readable only by that user.
+- Run the Python watcher with a current user JWT, observe a private Broadcast, disconnect/reconnect it, and confirm the REST cursor catches up without duplicates or gaps.
+- Validate live provider close flags, volume provenance, cadence and retention. No claim of complete historical coverage or predictive performance is made.
