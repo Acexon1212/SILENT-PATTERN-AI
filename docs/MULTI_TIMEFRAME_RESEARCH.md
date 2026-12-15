@@ -1,0 +1,30 @@
+# Phase 7 — Multi-timeframe analysis engine
+
+## First implementation slice
+
+`multi_timeframe.py` compares independent closed-candle structure results for D1, 4H, 1H, 15M and 5M by default.
+
+For each timeframe it records:
+- Readiness: READY, MISSING or INSUFFICIENT_HISTORY.
+- Directional bias: BULLISH, BEARISH, NEUTRAL or UNAVAILABLE.
+- Latest closed-candle timestamp and number of supplied candles.
+- Market-structure regime and latest close-based break direction.
+- Source market-structure limitations.
+
+## Alignment policy
+
+- D1, 4H and 1H form the higher-timeframe bias group.
+- All required frames must be ready before overall alignment can be ALIGNED.
+- All required frames must agree directionally for BULLISH or BEARISH alignment.
+- A missing frame, insufficient history, neutral regime or disagreement produces WAIT.
+- The engine does not infer freshness from a fixed wall-clock threshold because FX sessions, crypto sessions and instrument calendars differ. Coverage/session calendars remain explicit upstream responsibilities.
+- Each timeframe is analyzed independently and only with candles closed by the common `as_of` timestamp.
+- 1M and 2M can be included only by explicitly supplying them in `required_timeframes` after reliable source coverage is established.
+
+## Boundaries
+
+This is descriptive confluence evidence, not a trade signal. It does not generate entries, TP1, TP2, stop loss, position sizing, win probability or profitability estimates. It does not replace detector replay or strategy backtesting.
+
+## Verification
+
+Controlled fixtures test five-timeframe bullish agreement, lower-timeframe conflict, missing and short histories, and future-candle rejection. These tests establish code mechanics only; genuine SILENT CORE history and market-calendar alignment are still required for live validation.
