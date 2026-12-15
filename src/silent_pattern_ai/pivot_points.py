@@ -102,7 +102,9 @@ def calculate_pivot_levels(
         pp = (high + low + 2.0 * close) / 4.0
         r1, s1 = 2.0 * pp - low, 2.0 * pp - high
         r2, s2 = pp + price_range, pp - price_range
-        r3 = s3 = None
+        r3 = high + 2.0 * (pp - low)
+        s3 = low - 2.0 * (high - pp)
+        r4 = s4 = None
     elif method == PivotMethod.DEMARK:
         if close < open_price:
             x = high + 2.0 * low + close
