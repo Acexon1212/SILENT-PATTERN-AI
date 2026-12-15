@@ -1,3 +1,4 @@
+# ruff: noqa: I001 -- keep package submodule aliases explicit in this test module
 from datetime import UTC, datetime, timedelta
 
 import pytest
