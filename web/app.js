@@ -100,6 +100,7 @@ async function fetchSeriesIndex() {
     seriesIndex.push({ symbol: row.symbol, timeframe: row.timeframe, latest: row.closed_at, provider: row.provider, feed: row.feed });
   }
   renderSeriesChoices();
+  populateResearchChoices();
   setText("archive-read-label", seriesIndex.length + " SERIES FOUND");
   return seriesIndex;
 }
@@ -232,7 +233,10 @@ function replayStep(delta) {
   replayIndex = Math.max(19, Math.min(latestCandles.length - 1, replayIndex + delta));
   renderReplay();
   // Render only the prefix available at this replay timestamp.
+  const savedPatterns = latestPatterns;
+  latestPatterns = [];
   renderCandles(latestCandles.slice(0, replayIndex + 1), activeSeries.symbol, activeSeries.timeframe);
+  latestPatterns = savedPatterns;
 }
 
 function populateResearchChoices() {
