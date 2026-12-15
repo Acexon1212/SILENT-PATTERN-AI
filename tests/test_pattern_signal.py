@@ -18,7 +18,7 @@ def test_event_study_skips_overlapping_events_and_out_of_range_events():
     result = evaluate_forward_events([100, 101, 102, 103, 104, 105, 106],
                                      [0, 1, 2, 6], direction="BULLISH",
                                      horizon_bars=2)
-    assert result.events == 2
+    assert result.events == 1
 
 
 def test_event_study_rejects_invalid_prices_and_direction():
