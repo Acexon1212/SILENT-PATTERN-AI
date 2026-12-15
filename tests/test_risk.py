@@ -5,6 +5,7 @@ import pytest
 from silent_pattern_ai.backtesting import CostModel
 from silent_pattern_ai.risk import RiskPolicy, RiskState, RiskStatus, TradeSide, evaluate_risk
 
+
 def state(**changes):
     return replace(RiskState("2026-12-15-WAT", 10_000, 10_000, 0), **changes)
 
