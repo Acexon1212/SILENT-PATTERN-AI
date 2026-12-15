@@ -213,6 +213,40 @@ function renderCandles(rows, symbol, timeframe) {
     body.setAttribute("fill", color); body.setAttribute("rx", "1");
     nodes.push(wick, body);
   }
+  for (const pattern of latestPatterns) {
+    const stamp = pattern.formed_at || pattern.confirmed_at;
+    const start = visible.findIndex(row => Date.parse(row.opened_at) >= Date.parse(stamp));
+    if (start >= 0 && Number.isFinite(Number(pattern.lower)) && Number.isFinite(Number(pattern.upper))) {
+      const top = y(Math.max(Number(pattern.upper), Number(pattern.lower)));
+      const bottom = y(Math.min(Number(pattern.upper), Number(pattern.lower)));
+      const zone = document.createElementNS(ns, "rect");
+      zone.setAttribute("x", 10 + start * step);
+      zone.setAttribute("y", top);
+      zone.setAttribute("width", Math.max(3, 990 - (10 + start * step)));
+      zone.setAttribute("height", Math.max(2, bottom - top));
+      zone.setAttribute("fill", pattern.direction === "BULLISH" ? "#62d6a3" : "#ed7d89");
+      zone.setAttribute("fill-opacity", "0.10");
+      zone.setAttribute("stroke", pattern.direction === "BULLISH" ? "#62d6a3" : "#ed7d89");
+      zone.setAttribute("stroke-opacity", "0.8");
+      zone.setAttribute("stroke-dasharray", pattern.type === "STRUCTURE_BREAK" ? "5 4" : "2 3");
+      nodes.push(zone);
+    }
+    if (Array.isArray(pattern.points) && pattern.points.length >= 5) {
+      const coords = pattern.points.map(point => {
+        const index = visible.findIndex(row => Date.parse(row.opened_at) >= Date.parse(point.time));
+        return index < 0 ? null : (10 + index * step + step / 2) + "," + y(Number(point.price));
+      }).filter(Boolean);
+      if (coords.length >= 2) {
+        const line = document.createElementNS(ns, "polyline");
+        line.setAttribute("points", coords.join(" "));
+        line.setAttribute("fill", "none");
+        line.setAttribute("stroke", pattern.direction === "BULLISH" ? "#62d6a3" : "#ed7d89");
+        line.setAttribute("stroke-width", "2.5");
+        line.setAttribute("stroke-linejoin", "round");
+        nodes.push(line);
+      }
+    }
+  }
   svg.replaceChildren(...nodes);
   const axis = chart.querySelector(".axis-labels");
   if (axis) {
