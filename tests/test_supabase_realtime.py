@@ -38,11 +38,16 @@ class FakeReader:
     def __init__(self):
         self.calls = []
 
-    def fetch_closed_candles(self, symbol, timeframe, *, limit=500, after=None):
-        self.calls.append((symbol, timeframe, limit, after))
+    def fetch_closed_candles(
+        self, symbol, timeframe, *, limit=500, after=None, after_idempotency_key=None
+    ):
+        self.calls.append((symbol, timeframe, limit, after, after_idempotency_key))
         if after is None:
             return [archived(0)]
-        if after == archived(0).candle.opened_at:
+        if (
+            after == archived(0).candle.opened_at
+            and after_idempotency_key == archived(0).idempotency_key
+        ):
             return [archived(5)]
         return []
 
@@ -135,7 +140,11 @@ def test_private_realtime_hint_triggers_incremental_archive_recovery():
         assert delivered[0][0].candle.opened_at == archived(0).candle.opened_at
         assert delivered[1][0].candle.opened_at == archived(5).candle.opened_at
         assert reader.calls[0][2:] == (500, None)
-        assert reader.calls[1][2:] == (1000, archived(0).candle.opened_at)
+        assert reader.calls[1][2:] == (
+            1000,
+            archived(0).candle.opened_at,
+            archived(0).idempotency_key,
+        )
 
     asyncio.run(scenario())
 
@@ -210,6 +219,9 @@ def test_reconnect_resumes_from_last_delivered_candle_cursor():
         assert first_channel.unsubscribed and second_channel.unsubscribed
         assert first_client.closed and second_client.closed
         assert token_calls == 2
-        assert reader.calls[1][3] == archived(0).candle.opened_at
+        assert reader.calls[1][3:] == (
+            archived(0).candle.opened_at,
+            archived(0).idempotency_key,
+        )
 
     asyncio.run(scenario())
