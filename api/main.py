@@ -227,7 +227,10 @@ def scan_patterns(
         distance = abs(current_price - midpoint)
         if distance > proximity_radius:
             continue
-        bias = "BULLISH" if zone.kind == "SUPPORT" else "BEARISH"
+        if zone.kind == "SUPPORT":
+            bias = "BULLISH" if current_price >= midpoint else "BEARISH"
+        else:
+            bias = "BEARISH" if current_price <= midpoint else "BULLISH"
         pivot_zones.append({
             "kind": zone.kind,
             "lower": zone.lower,
