@@ -90,7 +90,7 @@ def scan_patterns(
     if not token:
         raise HTTPException(status_code=401, detail="A valid bearer token is required.")
 
-    user = authenticated_user(token)
+    authenticated_user(token)
     reader = SupabaseArchiveReader(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, token)
     symbol = payload.symbol.strip().upper()
     timeframe = payload.timeframe.strip().lower()
