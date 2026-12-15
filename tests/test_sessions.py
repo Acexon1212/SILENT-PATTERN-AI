@@ -239,7 +239,7 @@ def test_session_aggregation_rejects_out_of_order_and_mixed_series() -> None:
         "ETHUSDT", "1h", bars[1].opened_at, bars[1].closed_at,
         100, 102, 99, 101, 2,
     ), bars[2]]
-    with pytest.raises(ValueError, match="same symbol and timeframe"):
+    with pytest.raises(ValueError, match="share symbol and timeframe"):
         aggregate_completed_session(
             mixed_symbol,
             session_open=start,
