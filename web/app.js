@@ -327,9 +327,11 @@ async function runPatternScan() {
   const stale = result.status === "STALE_DATA";
   setText("scanner-empty-eyebrow", stale ? "STALE ARCHIVE" : "NATIVE DETECTOR RESULT");
   setText("scanner-empty-title", stale ? "Historical findings only." :
+    result.status === "WAIT_DATA" ? "Data not suitable for scanning." :
     latestPatterns.length ? latestPatterns.length + " patterns detected." : "No qualifying pattern found.");
   setText("scanner-empty-copy", stale
     ? "The latest archived observation is stale. Findings are historical context, not live confirmations."
+    : result.status === "WAIT_DATA" ? (result.reasons || ["The archive does not meet scan requirements."]).join(" ")
     : "Scanned " + result.candle_count + " provider-confirmed closed candles from " +
       (result.provider || "unknown provider") + ". No unclosed candles were used.");
   const empty = document.querySelector("#page-scanner .empty-state");
