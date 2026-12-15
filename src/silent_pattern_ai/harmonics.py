@@ -23,16 +23,37 @@ class HarmonicPattern:
     c_at: datetime
     d_at: datetime
     confirmed_at: datetime
-    ratios: tuple[float, float, float, float]
+    ratio_names: tuple[str, ...]
+    ratios: tuple[float, ...]
 
 
-# Each tuple is (AB/XA target or range, BC/AB range, CD/BC range,
-# AD/XA target). All ranges are widened by the caller's tolerance.
-SPECS = {
-    "GARTLEY": ((0.618, 0.618), (0.382, 0.886), (1.272, 1.618), (0.786, 0.786)),
-    "BAT": ((0.382, 0.500), (0.382, 0.886), (1.618, 2.618), (0.886, 0.886)),
-    "BUTTERFLY": ((0.786, 0.786), (0.382, 0.886), (1.618, 2.240), (1.270, 1.270)),
-    "CRAB": ((0.382, 0.618), (0.382, 0.886), (2.240, 3.618), (1.618, 1.618)),
+# Each family specifies only the ratios that define it. The caller tolerance
+# widens each boundary. Shark uses AD/XA; Cypher uses CD/XC.
+SPECS: dict[str, tuple[tuple[str, tuple[float, float]], ...]] = {
+    "GARTLEY": (
+        ("AB_XA", (0.618, 0.618)), ("BC_AB", (0.382, 0.886)),
+        ("CD_BC", (1.272, 1.618)), ("AD_XA", (0.786, 0.786)),
+    ),
+    "BAT": (
+        ("AB_XA", (0.382, 0.500)), ("BC_AB", (0.382, 0.886)),
+        ("CD_BC", (1.618, 2.618)), ("AD_XA", (0.886, 0.886)),
+    ),
+    "BUTTERFLY": (
+        ("AB_XA", (0.786, 0.786)), ("BC_AB", (0.382, 0.886)),
+        ("CD_BC", (1.618, 2.240)), ("AD_XA", (1.270, 1.270)),
+    ),
+    "CRAB": (
+        ("AB_XA", (0.382, 0.618)), ("BC_AB", (0.382, 0.886)),
+        ("CD_BC", (2.240, 3.618)), ("AD_XA", (1.618, 1.618)),
+    ),
+    "SHARK": (
+        ("AB_XA", (0.500, 0.886)), ("BC_AB", (1.130, 1.618)),
+        ("CD_BC", (1.618, 2.240)), ("AD_XA", (0.886, 1.130)),
+    ),
+    "CYPHER": (
+        ("AB_XA", (0.382, 0.786)), ("BC_AB", (1.272, 1.414)),
+        ("CD_XC", (0.786, 0.786)),
+    ),
 }
 
 
@@ -46,15 +67,16 @@ def detect_harmonic_patterns(
     swings: Sequence[SwingPoint],
     *,
     as_of: datetime,
-    patterns: tuple[str, ...] = ("GARTLEY", "BAT", "BUTTERFLY", "CRAB"),
+    patterns: tuple[str, ...] = (
+        "GARTLEY", "BAT", "BUTTERFLY", "CRAB", "SHARK", "CYPHER"
+    ),
     tolerance: float = 0.08,
 ) -> tuple[HarmonicPattern, ...]:
-    """Detect completed XABCD ratio templates among confirmed alternating pivots.
+    """Detect completed XABCD templates using confirmed alternating pivots.
 
-    This first implementation covers Gartley, Bat, Butterfly and Crab.
-    Ratios are evaluated on confirmed pivots only; no projected D point or
-    developing pattern is emitted. Pattern geometry is descriptive, not a
-    forecast or a claim of profitability.
+    No projected D point or developing pattern is emitted. Shark and Cypher
+    use their own ratio sets rather than forcing all families into one formula.
+    These are geometric labels, not forecasts or claims of profitability.
     """
     if as_of.tzinfo is None or as_of.utcoffset() is None:
         raise ValueError("as_of must be timezone-aware")
@@ -75,20 +97,20 @@ def detect_harmonic_patterns(
             ["HIGH", "LOW", "HIGH", "LOW", "HIGH"],
         ):
             continue
-        xa = abs(a.price - x.price)
-        if xa == 0:
-            continue
-        measured = (
-            _ratio(a.price, b.price, x.price, a.price),
-            _ratio(b.price, c.price, a.price, b.price),
-            _ratio(c.price, d.price, b.price, c.price),
-            _ratio(a.price, d.price, x.price, a.price),
-        )
+        measured = {
+            "AB_XA": _ratio(a.price, b.price, x.price, a.price),
+            "BC_AB": _ratio(b.price, c.price, a.price, b.price),
+            "CD_BC": _ratio(c.price, d.price, b.price, c.price),
+            "AD_XA": _ratio(a.price, d.price, x.price, a.price),
+            "CD_XC": _ratio(c.price, d.price, x.price, c.price),
+        }
         for name in selected:
             spec = SPECS[name]
+            ratio_names = tuple(key for key, _ in spec)
+            ratios = tuple(measured[key] for key in ratio_names)
             if all(
                 low - tolerance <= value <= high + tolerance
-                for value, (low, high) in zip(measured, spec, strict=True)
+                for value, (_, (low, high)) in zip(ratios, spec, strict=True)
             ):
                 direction = "BULLISH" if x.kind == "LOW" else "BEARISH"
                 results.append(HarmonicPattern(
@@ -96,7 +118,7 @@ def detect_harmonic_patterns(
                     x.pivot_opened_at, a.pivot_opened_at, b.pivot_opened_at,
                     c.pivot_opened_at, d.pivot_opened_at,
                     max(point.confirmed_at for point in (x, a, b, c, d)),
-                    measured,
+                    ratio_names, ratios,
                 ))
     return tuple(results)
 
