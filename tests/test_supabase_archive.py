@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+import json
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+
+from silent_pattern_ai.supabase_archive import (
+    SupabaseArchiveError,
+    SupabaseArchiveReader,
+)
+
+
+def row(opened_at: str, *, volume=None, tick_volume=12, volume_source="TICK_COUNT"):
+    opened = opened_at
+    minute = int(opened_at[-3:-1]) if opened_at.endswith("Z") else 0
+    closed = opened.replace(":00Z", ":05Z")
+    observed = closed.replace(":05Z", ":06Z")
+    return {
+        "idempotency_key": f"BiQuote|BTCUSD|5m|{opened}",
+        "provider": "BiQuote",
+        "feed": "BiQuote",
+        "symbol": "BTCUSD",
+        "timeframe": "5m",
+        "opened_at": opened,
+        "closed_at": closed,
+        "observed_at": observed,
+        "open": 100,
+        "high": 105,
+        "low": 99,
+        "close": 103,
+        "volume": volume,
+        "tick_volume": tick_volume,
+        "volume_source": volume_source,
+        "close_evidence": "PROVIDER_ISOPEN_FALSE",
+    }
+
+
+class Response:
+    def __init__(self, payload: object):
+        self.payload = json.dumps(payload).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return None
+
+    def read(self):
+        return self.payload
+
+
+def reader_for(rows):
+    captured = {}
+
+    def opener(request, timeout):
+        captured["request"] = request
+        captured["timeout"] = timeout
+        return Response(rows)
+
+    reader = SupabaseArchiveReader(
+        "https://example.supabase.co",
+        "sb_publishable_test",
+        "user-jwt-test",
+        opener=opener,
+    )
+    return reader, captured
+
+
+def test_reads_only_confirmed_owner_scoped_series_and_sorts_chronologically():
+    rows = [
+        row("2026-12-15T20:10:00Z", volume=0, tick_volume=42, volume_source="PROVIDER_REPORTED"),
+        row("2026-12-15T20:05:00Z"),
+    ]
+    reader, captured = reader_for(rows)
+    candles = reader.fetch_closed_candles("btcusd", "5m", limit=250)
+
+    request = captured["request"]
+    query = parse_qs(urlparse(request.full_url).query)
+    assert request.get_header("Apikey") == "sb_publishable_test"
+    assert request.get_header("Authorization") == "Bearer user-jwt-test"
+    assert query["symbol"] == ["eq.BTCUSD"]
+    assert query["timeframe"] == ["eq.5m"]
+    assert query["close_evidence"] == ["eq.PROVIDER_ISOPEN_FALSE"]
+    assert query["order"] == ["opened_at.desc"]
+    assert query["limit"] == ["250"]
+    assert [item.candle.opened_at.minute for item in candles] == [5, 10]
+    assert candles[1].candle.volume == 0
+    assert candles[1].candle.tick_volume == 42
+    assert candles[1].candle.volume_source == "PROVIDER_REPORTED"
+    assert candles[0].candle.volume is None
+    assert candles[0].candle.tick_volume == 12
+    assert candles[0].provider == "BiQuote"
+    assert candles[0].close_evidence == "PROVIDER_ISOPEN_FALSE"
+
+
+def test_rejects_rows_without_explicit_close_evidence():
+    invalid = row("2026-12-15T20:05:00Z")
+    invalid["close_evidence"] = "UNKNOWN"
+    reader, _ = reader_for([invalid])
+    with pytest.raises(SupabaseArchiveError, match="explicit close evidence"):
+        reader.fetch_closed_candles("BTCUSD", "5m")
+
+
+def test_rejects_mixed_series_and_invalid_price_geometry():
+    mixed = row("2026-12-15T20:05:00Z")
+    mixed["symbol"] = "ETHUSD"
+    reader, _ = reader_for([mixed])
+    with pytest.raises(SupabaseArchiveError, match="another series"):
+        reader.fetch_closed_candles("BTCUSD", "5m")
+
+    malformed = row("2026-12-15T20:05:00Z")
+    malformed["high"] = 98
+    reader, _ = reader_for([malformed])
+    with pytest.raises(SupabaseArchiveError, match="high/low geometry"):
+        reader.fetch_closed_candles("BTCUSD", "5m")
+
+
+def test_rejects_naive_timestamps_and_invalid_volume():
+    malformed = row("2026-12-15T20:05:00Z")
+    malformed["opened_at"] = "2026-12-15T20:05:00"
+    reader, _ = reader_for([malformed])
+    with pytest.raises(SupabaseArchiveError, match="timezone-aware"):
+        reader.fetch_closed_candles("BTCUSD", "5m")
+
+    malformed = row("2026-12-15T20:05:00Z")
+    malformed["tick_volume"] = -1
+    reader, _ = reader_for([malformed])
+    with pytest.raises(SupabaseArchiveError, match="nonnegative"):
+        reader.fetch_closed_candles("BTCUSD", "5m")
+
+
+def test_requires_user_jwt_and_bounded_limit():
+    with pytest.raises(ValueError, match="access token"):
+        SupabaseArchiveReader("https://example.supabase.co", "publishable", "")
+    reader, _ = reader_for([])
+    with pytest.raises(ValueError, match="from 1 to 1000"):
+        reader.fetch_closed_candles("BTCUSD", "5m", limit=1001)
