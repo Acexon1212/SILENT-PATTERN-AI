@@ -11,6 +11,8 @@ from silent_pattern_ai.models import Candle, PatternEvidence, SignalStatus
 from silent_pattern_ai.registry import DetectorRegistry
 from silent_pattern_ai.supabase_archive import ArchivedCandle
 from silent_pattern_ai.supabase_realtime import ArchiveDelivery, ArchiveDeliveryKind
+
+
 def archived(minute: int):
     opened = datetime(2026, 12, 15, 20, minute, tzinfo=UTC)
     closed = datetime(2026, 12, 15, 20, minute + 5, tzinfo=UTC)
