@@ -28,3 +28,12 @@ This is descriptive confluence evidence, not a trade signal. It does not generat
 ## Verification
 
 Controlled fixtures test five-timeframe bullish agreement, lower-timeframe conflict, missing and short histories, and future-candle rejection. These tests establish code mechanics only; genuine SILENT CORE history and market-calendar alignment are still required for live validation.
+
+
+## Five-state directional meter
+
+The analysis exposes a weighted gauge: STRONG_SELL, SELL, NEUTRAL, BUY and STRONG_BUY. Its score ranges from -100 to +100. D1, 4H and 1H carry more weight than 15M and 5M, so lower-timeframe noise cannot outweigh all higher-timeframe evidence. Unknown explicitly supplied frames receive a conservative weight of 1.
+
+The gauge may move as each new closed candle changes the evidence. It is not a probability, forecast or guarantee. Coverage is reported separately. Missing or short frames reduce coverage and keep overall analysis at WAIT even when the available frames produce a directional reading.
+
+Provider provenance, expected-session coverage, gap counts, freshness and session alignment remain to be implemented with explicit caller-supplied metadata and calendars. No universal interval or staleness threshold is assumed.
