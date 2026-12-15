@@ -37,8 +37,11 @@ A tool may be used as a research reference without copying its source. Restricti
 
 | # | Candidate | Area | Current disposition | Key verification required |
 |---:|---|---|---|---|
-| 17 | [QuanTAlib](https://github.com/mihakralj/QuanTAlib) | Classic, Fibonacci, Camarilla, Woodie, DeMark and extended pivot-point indicators | SELECTED FOR TECHNICAL EVALUATION; NOT YET AN APPROVED DEPENDENCY | Apache-2.0; verify Python API/output shape, exact formulas, completed-period boundaries, no-lookahead semantics and independent parity tests before integration. |
+| 17 | [QuanTAlib](https://github.com/mihakralj/QuanTAlib) | Classic, Fibonacci, Camarilla, Woodie, DeMark and extended pivot-point indicators | RESEARCH REFERENCE ONLY; NOT A RUNTIME DEPENDENCY | Apache-2.0; audited Python wrappers return PP only while native C# exposes full levels. Formulas used as reference for our native implementation; no runtime dependency. |
 
 Research references (not approved runtime dependencies):
 - [mtdata-mcp](https://github.com/emerzon/mtdata-mcp): strong documented pivot + MTF S/R + confluence workflow and as-of support, but Windows/MT5 dependent and includes live order-placement tools; reference its read-only level methodology only.
 - [Bipins.Trading](https://github.com/bipindra/Bipins.Trading): pivot families plus ATR sizing and strategy engine, but C#/.NET; secondary reference only.
+
+
+QuanTAlib API audit: its Python reversal wrappers expose single-series PP outputs for the pivot families. Full R/S properties are exposed by the C# classes, but integrating the Python package only for PP would not meet our seven/nine-level requirement. SILENT-PATTERN-AI therefore implements the audited formulas natively and keeps QuanTAlib as a formula/reference candidate.
