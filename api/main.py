@@ -187,7 +187,14 @@ def scan_patterns(
     candles_by_timeframe = {timeframe: candles}
     stale_timeframes = set()
     for frame, rows in archives.items():
+        rows = [item for item in rows if item.candle.closed_at <= as_of]
+        archives[frame] = rows
         if not rows:
+            continue
+        frame_sources = {(item.provider, item.feed) for item in rows}
+        if len(frame_sources) > 1:
+            archive_errors[frame] = "This timeframe mixes provider/feed sources."
+            archives[frame] = []
             continue
         frame_age = max(0.0, (datetime.now(UTC) - rows[-1].observed_at).total_seconds())
         if frame_age > timeframe_seconds(frame) * 3:
