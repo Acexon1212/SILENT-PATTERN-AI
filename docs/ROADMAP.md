@@ -53,3 +53,12 @@ Latest SILENT-PATTERN-AI verification: GitHub Actions run #40 completed successf
 Follow-up SILENT CORE inspection confirms that its existing `analysis-bridge.ts` is research-context-only, not a live market-data bridge. The supported source adapter is `MultiProviderFeed`; its internal methods include historical bars, closed bars, live bar subscriptions and feed status. The current candle mapper does not expose volume, and the realtime SignalR listener does not preserve an explicit closed flag. These are bridge-contract issues that must be fixed before confirmed live detections can rely on the stream.
 
 A connected healthy Supabase project named `silent-core` was inspected read-only. It currently has only an RLS-enabled `profiles` table and a `delete-account` Edge Function; no market candle archive or feed bridge exists. Supabase is therefore a candidate shared backend, not an existing integration. The recommended design is authenticated, private Realtime Broadcast for live updates plus an RLS-protected durable candle archive. No database schema or frontend integration has been changed yet.
+
+
+## Pivot-point and trade-plan module (research added)
+
+The 16-candidate audit found no documented complete formula-based pivot-point implementation. Added candidate #17 QuanTAlib for technical evaluation (Python package, Apache-2.0, six documented pivot families). mtdata-mcp is a methodology reference only because it requires Windows/MT5 and contains live-order tools; Bipins.Trading is a C# secondary reference.
+
+Before implementing this module, verify QuanTAlib's Python API and formula/period semantics. The planned analysis hierarchy is D1/4H bias, H1 trend/levels, 15M setup confirmation and 5M entry refinement; 2M/1M are optional only if the SILENT CORE feed supports them. A qualified plan must include Entry, TP1, TP2 and SL from actual structure and confluence, otherwise WAIT. See `docs/PIVOT_POINT_RESEARCH.md`.
+
+This research is separate from the SILENT CORE live-data bridge. No pivot dependency or strategy logic has been integrated yet.
