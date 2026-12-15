@@ -66,3 +66,9 @@
 .pivot-family{display:grid;gap:3px;padding:8px;border:1px solid #223344;border-radius:7px;background:#0a131e}
 .pivot-family strong{font:9px 'DM Mono',monospace;color:var(--cyan);letter-spacing:.7px}
 .pivot-family span{font:9px 'DM Mono',monospace;color:#b6c5d5;overflow-wrap:anywhere;line-height:1.5}
+
+.market-context{display:grid;gap:6px;margin-top:9px}
+.market-context-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:8px;border:1px solid #223344;border-radius:7px;background:#0a131e}
+.market-context-row span{font:9px 'DM Mono',monospace;color:var(--muted);letter-spacing:.6px}
+.market-context-row strong{font:600 9px 'DM Mono',monospace;color:#c8d6e4;text-align:right;overflow-wrap:anywhere}
+.market-context small{font-size:8px;line-height:1.5;color:var(--muted)}
