@@ -37,6 +37,7 @@ class StrategySignal:
     decided_at: datetime
     source_candle_closed_at: datetime
     target_position_units: float
+    stop_price: float | None = None
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -56,6 +57,8 @@ class StrategySignal:
             raise ValueError("signal cannot use a candle before it closed")
         if not isfinite(self.target_position_units):
             raise ValueError("target position units must be finite")
+        if self.stop_price is not None and (not isfinite(self.stop_price) or self.stop_price <= 0):
+            raise ValueError("stop_price must be finite and positive when supplied")
 
 
 @dataclass(frozen=True, slots=True)
