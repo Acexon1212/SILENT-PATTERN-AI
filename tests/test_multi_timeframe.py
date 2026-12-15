@@ -3,7 +3,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from silent_pattern_ai.models import Candle
-from silent_pattern_ai.multi_timeframe import DEFAULT_TIMEFRAMES, analyze_multi_timeframe
+from silent_pattern_ai.multi_timeframe import (
+    DEFAULT_TIMEFRAMES,
+    analyze_multi_timeframe,
+)
 
 
 DURATIONS = {"1d": 86400, "4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
