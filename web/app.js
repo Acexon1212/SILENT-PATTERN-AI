@@ -140,6 +140,8 @@ async function loadCandles(symbol, timeframe) {
   );
   rows.sort((a, b) => Date.parse(a.opened_at) - Date.parse(b.opened_at));
   latestCandles = rows;
+  latestPatterns = [];
+  activeScan = null;
   activeSeries = { symbol, timeframe };
   renderCandles(rows, symbol, timeframe);
   setText("last-candle-label", rows.length ? formatTime(rows[rows.length - 1].closed_at) : "No candles");
@@ -152,7 +154,7 @@ async function loadCandles(symbol, timeframe) {
   if (instrumentFilter) instrumentFilter.value = symbol;
   if (timeframeFilter) timeframeFilter.value = timeframe;
   setText("archive-read-label", rows.length + " VERIFIED CANDLES");
-  setText("scanner-count", "0 DETECTIONS · " + rows.length + " BARS");
+  setText("scanner-count", "SCANNING · " + rows.length + " BARS");
   const chartStatus = document.querySelector("#page-explorer .chart-panel .status-tag");
   if (chartStatus) {
     chartStatus.textContent = rows.length ? "ARCHIVE DATA LOADED" : "NO HISTORY";
@@ -164,6 +166,7 @@ async function loadCandles(symbol, timeframe) {
     chartEmpty.querySelector("small").textContent = rows.length ? "OHLC history is ready for pattern overlays." : "Choose another available instrument or timeframe.";
     chartEmpty.style.display = rows.length ? "none" : "flex";
   }
+  if (rows.length) await runPatternScan();
   return rows;
 }
 
@@ -216,6 +219,81 @@ function renderCandles(rows, symbol, timeframe) {
     axis.firstElementChild.textContent = "HIGH " + max.toPrecision(7) + " / LOW " + min.toPrecision(7);
     axis.lastElementChild.textContent = formatTime(visible[visible.length - 1].closed_at);
   }
+}
+
+function renderPatternRows() {
+  const body = byId("scanner-rows");
+  if (!body) return;
+  const family = document.querySelector("[data-family].selected")?.dataset.family || "all";
+  const state = byId("state-filter")?.value || "all";
+  const visible = latestPatterns.filter(pattern => {
+    const type = pattern.type || "";
+    const group = type === "CANDLESTICK" ? "candlestick" : type === "HARMONIC" ? "harmonic" :
+      ["FAIR_VALUE_GAP", "ORDER_BLOCK", "STRUCTURE_BREAK"].includes(type) ? "smc" : "all";
+    return (family === "all" || family === group) && (state === "all" || state === pattern.status);
+  });
+  body.replaceChildren();
+  if (!visible.length) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.className = "table-empty";
+    cell.textContent = latestPatterns.length ? "No detections match the selected filters." : "No patterns detected in the latest closed-candle scan.";
+    row.appendChild(cell);
+    body.appendChild(row);
+  } else {
+    for (const pattern of visible) {
+      const row = document.createElement("tr");
+      const values = [activeSeries?.symbol || "—", pattern.name || pattern.type,
+        activeSeries?.timeframe || "—", pattern.status || "UNVERIFIED",
+        pattern.detector_id || "Native detector", formatTime(pattern.confirmed_at)];
+      values.forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+      row.addEventListener("click", () => {
+        setText("chart-title", (activeSeries?.symbol || "") + " · " + (pattern.name || pattern.type));
+        setText("explorer-source", pattern.detector_id || "Native detector");
+        setText("explorer-observed", formatTime(pattern.confirmed_at));
+        setText("explorer-archive", pattern.status || "UNVERIFIED");
+        showPage("explorer");
+      });
+      body.appendChild(row);
+    }
+  }
+  setText("scanner-count", visible.length + " DETECTIONS · " + latestPatterns.length + " TOTAL");
+}
+
+async function runPatternScan() {
+  if (!currentUserId || !activeSeries) return;
+  setText("scanner-empty-eyebrow", "RUNNING NATIVE DETECTORS");
+  setText("scanner-empty-title", "Scanning confirmed candles…");
+  setText("scanner-empty-copy", "Checking the authenticated SILENT CORE archive with closed-candle detector implementations.");
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!data.session?.access_token) throw new Error("Your Supabase session expired. Sign in again.");
+  const response = await fetch(PATTERN_API_URL + "/v1/scan", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + data.session.access_token, "Content-Type": "application/json" },
+    body: JSON.stringify({ symbol: activeSeries.symbol, timeframe: activeSeries.timeframe, limit: 500 }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.detail || "Pattern scan request failed (" + response.status + ").");
+  activeScan = result;
+  latestPatterns = Array.isArray(result.patterns) ? result.patterns : [];
+  const stale = result.status === "STALE_DATA";
+  setText("scanner-empty-eyebrow", stale ? "STALE ARCHIVE" : "NATIVE DETECTOR RESULT");
+  setText("scanner-empty-title", stale ? "Historical findings only." :
+    latestPatterns.length ? latestPatterns.length + " patterns detected." : "No qualifying pattern found.");
+  setText("scanner-empty-copy", stale
+    ? "The latest archived observation is stale. Findings are historical context, not live confirmations."
+    : "Scanned " + result.candle_count + " provider-confirmed closed candles from " +
+      (result.provider || "unknown provider") + ". No unclosed candles were used.");
+  const empty = document.querySelector("#page-scanner .empty-state");
+  if (empty) empty.style.display = latestPatterns.length ? "none" : "";
+  renderPatternRows();
+  return result;
 }
 
 async function chooseSeries() {
@@ -349,14 +427,21 @@ disconnectButton?.addEventListener("click", () => disconnectArchive().catch(erro
 const familyButtons = [...document.querySelectorAll("[data-family]")];
 familyButtons.forEach(button => button.addEventListener("click", () => {
   familyButtons.forEach(item => item.classList.toggle("selected", item === button));
-  const family = button.dataset.family;
-  setText("scanner-count", "0 " + (family === "all" ? "" : family.toUpperCase() + " ") + "DETECTIONS");
+  renderPatternRows();
 }));
 [instrumentFilter, timeframeFilter, byId("state-filter")].filter(Boolean).forEach(control => {
   control.addEventListener("change", () => chooseSeries().catch(error => {
     authMessage.textContent = "Could not load selected series: " + (error?.message || "Unknown error");
   }));
 });
+
+byId("scan-now-button")?.addEventListener("click", () => runPatternScan().catch(error => {
+  setText("scanner-empty-eyebrow", "SCAN UNAVAILABLE");
+  setText("scanner-empty-title", "Detector service unavailable.");
+  setText("scanner-empty-copy", error?.message || "Try again after the API service wakes.");
+  if (authMessage) authMessage.textContent = "Pattern scan: " + (error?.message || "Unknown error");
+}));
+byId("state-filter")?.addEventListener("change", renderPatternRows);
 
 let installPrompt = null;
 const installButton = byId("install-button");
