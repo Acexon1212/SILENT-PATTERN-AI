@@ -44,6 +44,7 @@ class ScanRequest(BaseModel):
     timeframe: str = Field(min_length=2, max_length=8)
     limit: int = Field(default=500, ge=20, le=1000)
     trading_style: str = Field(default="CLASSIC_INTRADAY", min_length=3, max_length=32)
+    as_of: datetime | None = None
 
 
 def authenticated_user(token: str) -> dict:
@@ -81,6 +82,14 @@ def timeframe_seconds(timeframe: str) -> int:
         raise HTTPException(status_code=422, detail="Unsupported timeframe.")
 
 
+def resolve_scan_timeframe(requested: str, *, replay: bool, style_frames: dict[str, str]) -> str:
+    timeframe = requested.strip().lower() if replay else style_frames["entry"]
+    if timeframe not in {"1m", "5m", "15m", "30m", "1h", "4h", "1d"}:
+        raise HTTPException(status_code=422, detail="Unsupported timeframe.")
+    timeframe_seconds(timeframe)
+    return timeframe
+
+
 @app.get("/healthz")
 def healthz():
     configured = bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY)
@@ -105,8 +114,12 @@ def scan_patterns(
     style_frames = STYLE_TIMEFRAMES.get(trading_style)
     if style_frames is None:
         raise HTTPException(status_code=422, detail="Unsupported trading style.")
-    timeframe = style_frames["entry"]
-    requested_frames = sorted(set(style_frames.values()) | {"1d"})
+    # Normal live scans use the preset's execution timeframe. Historical replay
+    # must instead analyze the exact chart timeframe being stepped through.
+    timeframe = resolve_scan_timeframe(
+        payload.timeframe, replay=payload.as_of is not None, style_frames=style_frames
+    )
+    requested_frames = sorted(set(style_frames.values()) | {"1d", timeframe})
     archives = {}
     archive_errors = {}
     for frame in requested_frames:
@@ -116,6 +129,14 @@ def scan_patterns(
             archive_errors[frame] = str(exc)
         except SupabaseArchiveError:
             archive_errors[frame] = "Could not read this timeframe from the authenticated CORE archive."
+    if payload.as_of is not None:
+        cutoff = payload.as_of
+        if cutoff.tzinfo is None:
+            cutoff = cutoff.replace(tzinfo=UTC)
+        archives = {
+            frame: [row for row in rows if row.candle.closed_at <= cutoff]
+            for frame, rows in archives.items()
+        }
     archived = archives.get(timeframe, [])
     if not archived:
         return {
@@ -211,6 +232,69 @@ def scan_patterns(
         structures_by_timeframe[frame] = analyze_market_structure(
             frame_candles, as_of=frame_candles[-1].closed_at
         )
+    # Scan every available preset timeframe independently. Higher-timeframe
+    # detections are confirmation context; they are not silently merged into
+    # execution-timeframe trade triggers.
+    timeframe_patterns: dict[str, list[dict[str, object]]] = {}
+    for frame, frame_candles in candles_by_timeframe.items():
+        if len(frame_candles) < 20:
+            timeframe_patterns[frame] = []
+            continue
+        frame_context = EvaluationContext(
+            symbol, frame, frame_candles[-1].closed_at, frame_candles
+        )
+        frame_hits = []
+        for evidence in CandlestickPatternDetector().detect(frame_context):
+            frame_hits.append({
+                "type": "CANDLESTICK",
+                "name": evidence.pattern_name,
+                "direction": "BULLISH" if evidence.pattern_name.startswith("Bullish") else "BEARISH",
+                "status": evidence.status.value,
+                "confirmed_at": evidence.observed_at.isoformat(),
+                "detector_id": evidence.detector_id,
+            })
+        for gap in detect_fair_value_gaps(frame_candles, as_of=frame_candles[-1].closed_at):
+            frame_hits.append({
+                "type": "FAIR_VALUE_GAP",
+                "name": gap.direction.replace("_", " ") + " FVG",
+                "direction": gap.direction,
+                "status": gap.status,
+                "confirmed_at": gap.confirmed_at.isoformat(),
+                "detector_id": "native.institutional.fvg",
+            })
+        for block in detect_order_blocks(frame_candles, as_of=frame_candles[-1].closed_at):
+            frame_hits.append({
+                "type": "ORDER_BLOCK",
+                "name": block.direction.replace("_", " ") + " Order Block",
+                "direction": block.direction,
+                "status": block.status,
+                "confirmed_at": block.confirmed_at.isoformat(),
+                "detector_id": "native.institutional.order-block",
+            })
+        frame_structure = structures_by_timeframe.get(frame)
+        if frame_structure is not None:
+            for event in frame_structure.breaks:
+                frame_hits.append({
+                    "type": "STRUCTURE_BREAK",
+                    "name": event.kind,
+                    "direction": event.direction,
+                    "status": "CONFIRMED",
+                    "confirmed_at": event.occurred_at.isoformat(),
+                    "detector_id": "native.market-structure",
+                })
+            for harmonic in detect_harmonic_patterns(
+                frame_structure.swings, as_of=frame_candles[-1].closed_at
+            ):
+                frame_hits.append({
+                    "type": "HARMONIC",
+                    "name": harmonic.name,
+                    "direction": harmonic.direction,
+                    "status": "CONFIRMED",
+                    "confirmed_at": harmonic.confirmed_at.isoformat(),
+                    "detector_id": "native.harmonic." + harmonic.name.lower(),
+                })
+        timeframe_patterns[frame] = frame_hits
+
     for event in structure.breaks:
         patterns.append({
             "type": "STRUCTURE_BREAK", "name": event.kind,
@@ -343,12 +427,30 @@ def scan_patterns(
         "trading_style": trading_style,
         "timeframes": style_frames,
         "timeframe_status": {
-            frame: {"available": len(archives.get(frame, [])) >= 20,
-                    "candle_count": len(archives.get(frame, [])),
-                    "stale": frame in stale_timeframes,
-                    "error": archive_errors.get(frame)}
+            frame: {
+                "available": len(archives.get(frame, [])) >= 20,
+                "candle_count": len(archives.get(frame, [])),
+                "stale": frame in stale_timeframes,
+                "error": archive_errors.get(frame),
+                "regime": (
+                    structures_by_timeframe[frame].regime
+                    if frame in structures_by_timeframe else "UNKNOWN"
+                ),
+                "direction": (
+                    structures_by_timeframe[frame].breaks[-1].direction
+                    if frame in structures_by_timeframe and structures_by_timeframe[frame].breaks
+                    else (
+                        structures_by_timeframe[frame].regime
+                        if frame in structures_by_timeframe
+                        and structures_by_timeframe[frame].regime in {"BULLISH", "BEARISH"}
+                        else "UNKNOWN"
+                    )
+                ),
+                "pattern_count": len(timeframe_patterns.get(frame, [])),
+            }
             for frame in requested_frames
         },
+        "timeframe_patterns": timeframe_patterns,
         "candle_count": len(candles),
         "provider": latest.provider,
         "feed": latest.feed,
