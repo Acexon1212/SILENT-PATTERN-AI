@@ -67,13 +67,15 @@ def test_pivot_methods_return_expected_central_pivot(
     assert levels.method == method
 
 
-def test_woodie_has_no_third_levels() -> None:
+def test_woodie_has_three_support_and_resistance_levels() -> None:
     levels = calculate_pivot_levels(
         source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC),
         method=PivotMethod.WOODIE,
     )
-    assert levels.r3 is None
-    assert levels.s3 is None
+    assert levels.r3 == pytest.approx(130)
+    assert levels.s3 == pytest.approx(70)
+    assert levels.r4 is None
+    assert levels.s4 is None
 
 
 def test_demark_has_only_first_support_and_resistance() -> None:
@@ -200,9 +202,9 @@ def test_demark_bullish_and_bearish_open_close_branches() -> None:
         source_candle(open_price=105, close=95), as_of=as_of,
         method=PivotMethod.DEMARK,
     )
-    assert bullish.pp == pytest.approx(102.5)
-    assert bullish.r1 == pytest.approx(115)
-    assert bullish.s1 == pytest.approx(95)
-    assert bearish.pp == pytest.approx(97.5)
-    assert bearish.r1 == pytest.approx(105)
-    assert bearish.s1 == pytest.approx(85)
+    assert bullish.pp == pytest.approx(103.75)
+    assert bullish.r1 == pytest.approx(117.5)
+    assert bullish.s1 == pytest.approx(97.5)
+    assert bearish.pp == pytest.approx(96.25)
+    assert bearish.r1 == pytest.approx(102.5)
+    assert bearish.s1 == pytest.approx(82.5)
