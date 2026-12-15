@@ -337,9 +337,11 @@ async function runResearchEventStudy() {
     .select("symbol,timeframe,opened_at,closed_at,open,high,low,close,close_evidence")
     .eq("symbol", symbol).eq("timeframe", timeframe)
     .eq("close_evidence", "PROVIDER_ISOPEN_FALSE")
-    .order("opened_at", { ascending: true }).limit(1000);
+    .order("opened_at", { ascending: false }).limit(1000);
   if (error) throw error;
-  const rows = (data || []).filter(row => [row.open,row.high,row.low,row.close].every(v => safeNumber(v) !== null));
+  // Fetch the newest available archive window, then restore chronological order
+  // so forward MFE/MAE measurements never run backwards in time.
+  const rows = (data || []).reverse().filter(row => [row.open,row.high,row.low,row.close].every(v => safeNumber(v) !== null));
   const events = [];
   const warmup = detector === "STRUCTURE_BREAK" ? 10 : detector === "FVG" ? 2 : 1;
   for (let i = warmup; i < rows.length - horizon; i++) {
