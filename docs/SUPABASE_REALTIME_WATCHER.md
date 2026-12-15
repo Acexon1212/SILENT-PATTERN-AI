@@ -68,7 +68,7 @@ async def main(verified_user_id: str):
 1. Join only the private topic belonging to the verified authenticated user.
 2. Fetch the latest 500 confirmed candles from the durable REST archive.
 3. Treat `candles_archived` Broadcast messages only as wake-up hints; never trust their payload as candle data.
-4. Fetch rows with `opened_at > last_delivered_open_time`, in ascending pages of up to 1,000 rows.
+4. Fetch rows after the composite `(opened_at, idempotency_key)` cursor, in ascending pages of up to 1,000 rows. This avoids skipping separate archive rows that share an identical candle-open timestamp.
 5. Poll periodically even without a Broadcast, so missed notices and disconnected periods are repaired from the durable archive.
 6. Reconnect with bounded exponential backoff and fetch forward from the last delivered cursor.
 7. Refresh the access token through the caller-supplied token provider and update Realtime auth before each reconciliation.
