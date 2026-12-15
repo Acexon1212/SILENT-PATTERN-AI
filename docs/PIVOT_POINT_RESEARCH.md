@@ -102,3 +102,26 @@ Unit tests are in `tests/test_pivot_points.py`. GitHub Actions run #58 passed: 5
 The calculator receives a source candle. It does not yet aggregate raw intraday bars into completed daily/weekly sessions or decide which session applies to each instrument. That requires a separate, explicit market-session calendar and the SILENT CORE bridge. Daily pivots must use the previous completed daily session; weekly pivots must use the previous completed week. A generic previous 1H/4H bar must never be silently substituted for a daily/weekly session candle.
 
 The trade-plan helper is a geometry validator only. The eventual signal engine must source entry triggers, invalidation stops and target candidates from closed-candle market structure and validated pivot/S/R confluence. If fewer than two valid targets or no valid stop exists, it returns no plan / WAIT.
+
+
+## Completed-session aggregation implementation
+
+Added `src/silent_pattern_ai/sessions.py` with `aggregate_completed_session`. It aggregates only source bars that exactly cover a caller-supplied completed session. The caller supplies timezone-aware session open/close, the information cutoff (`as_of`), target timeframe and expected source-bar duration.
+
+The aggregator rejects:
+- a session not yet closed at `as_of`;
+- naive timestamps or non-positive intervals;
+- missing, duplicate, overlapping, out-of-order or partial bars;
+- mixed symbols/timeframes;
+- bars extending outside the session;
+- malformed/non-finite OHLCV and negative volume.
+
+Durations and continuity are checked in UTC, including across daylight-saving offset changes. The module deliberately does not guess crypto day boundaries, FX broker rollovers, exchange calendars, holidays or DST rules. The caller must supply the instrument-specific calendar/session window. This is necessary because one universal WAT or UTC boundary would silently misclassify some instruments.
+
+A completed daily or weekly candle can now be built from an explicitly defined complete source-bar sequence and passed into `calculate_pivot_levels`. The pivot calculator still enforces `source_closed_at <= as_of`. This is a reusable aggregation primitive, not a live SILENT CORE feed integration and not a complete exchange-calendar service.
+
+Tests cover complete aggregation, OHLCV aggregation, forming-session rejection, gaps, duplicates/overlaps, partial bars, naive timestamps, cutoff enforcement, a DST offset transition, and the aggregate-to-pivot causal path.
+
+### Phase 4 boundary
+
+The native formula and completed-session aggregation layer is implemented and CI-verified. Market-specific calendar definitions, actual SILENT CORE candle ingestion, weekly holiday calendars and live MTF signal generation remain outside this phase and belong to the SILENT CORE integration / multi-timeframe analysis checkpoints. No trade signal or entry/stop/target is inferred by the pivot calculator.
