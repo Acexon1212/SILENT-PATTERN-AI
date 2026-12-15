@@ -211,6 +211,29 @@ def scan_patterns(
         structures_by_timeframe[frame] = analyze_market_structure(
             frame_candles, as_of=frame_candles[-1].closed_at
         )
+    # Scan every available preset timeframe independently. Higher-timeframe
+    # detections are confirmation context; they are not silently merged into
+    # execution-timeframe trade triggers.
+    timeframe_patterns: dict[str, list[dict[str, object]]] = {}
+    for frame, frame_candles in candles_by_timeframe.items():
+        if len(frame_candles) < 20:
+            timeframe_patterns[frame] = []
+            continue
+        frame_context = EvaluationContext(
+            symbol, frame, frame_candles[-1].closed_at, frame_candles
+        )
+        frame_hits = []
+        for evidence in CandlestickPatternDetector().detect(frame_context):
+            frame_hits.append({
+                "type": "CANDLESTICK",
+                "name": evidence.pattern_name,
+                "direction": "BULLISH" if evidence.pattern_name.startswith("Bullish") else "BEARISH",
+                "status": evidence.status.value,
+                "confirmed_at": evidence.observed_at.isoformat(),
+                "detector_id": evidence.detector_id,
+            })
+        timeframe_patterns[frame] = frame_hits
+
     for event in structure.breaks:
         patterns.append({
             "type": "STRUCTURE_BREAK", "name": event.kind,
@@ -343,12 +366,30 @@ def scan_patterns(
         "trading_style": trading_style,
         "timeframes": style_frames,
         "timeframe_status": {
-            frame: {"available": len(archives.get(frame, [])) >= 20,
-                    "candle_count": len(archives.get(frame, [])),
-                    "stale": frame in stale_timeframes,
-                    "error": archive_errors.get(frame)}
+            frame: {
+                "available": len(archives.get(frame, [])) >= 20,
+                "candle_count": len(archives.get(frame, [])),
+                "stale": frame in stale_timeframes,
+                "error": archive_errors.get(frame),
+                "regime": (
+                    structures_by_timeframe[frame].regime
+                    if frame in structures_by_timeframe else "UNKNOWN"
+                ),
+                "direction": (
+                    structures_by_timeframe[frame].breaks[-1].direction
+                    if frame in structures_by_timeframe and structures_by_timeframe[frame].breaks
+                    else (
+                        structures_by_timeframe[frame].regime
+                        if frame in structures_by_timeframe
+                        and structures_by_timeframe[frame].regime in {"BULLISH", "BEARISH"}
+                        else "UNKNOWN"
+                    )
+                ),
+                "pattern_count": len(timeframe_patterns.get(frame, [])),
+            }
             for frame in requested_frames
         },
+        "timeframe_patterns": timeframe_patterns,
         "candle_count": len(candles),
         "provider": latest.provider,
         "feed": latest.feed,
