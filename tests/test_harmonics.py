@@ -33,3 +33,22 @@ def test_harmonic_detector_rejects_unconfirmed_future_pivot():
     ]
     with pytest.raises(ValueError, match="future"):
         detect_gartley_patterns(swings, as_of=start + timedelta(hours=5))
+
+
+def test_detects_bat_pattern_family():
+    from silent_pattern_ai.harmonics import detect_harmonic_patterns
+
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    prices = [100, 200, 155, 190, 111.4]
+    kinds = ["LOW", "HIGH", "LOW", "HIGH", "LOW"]
+    swings = [
+        SwingPoint(kind, price, start + timedelta(hours=i),
+                   start + timedelta(hours=i + 1), i)
+        for i, (kind, price) in enumerate(zip(kinds, prices, strict=True))
+    ]
+    patterns = detect_harmonic_patterns(
+        swings, as_of=start + timedelta(hours=6), patterns=("BAT",)
+    )
+    assert len(patterns) == 1
+    assert patterns[0].name == "BAT"
+    assert patterns[0].direction == "BULLISH"
