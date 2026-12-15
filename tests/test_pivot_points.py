@@ -152,3 +152,57 @@ def test_trade_plan_rejects_invalid_direction_and_non_finite_values() -> None:
             direction="LONG", entry=100, stop_loss=95,
             target_levels=(float("inf"), 120),
         )
+
+
+def test_fibonacci_levels_match_documented_ratios() -> None:
+    levels = calculate_pivot_levels(
+        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC),
+        method=PivotMethod.FIBONACCI,
+    )
+    assert levels.r1 == pytest.approx(107.64)
+    assert levels.r2 == pytest.approx(112.36)
+    assert levels.r3 == pytest.approx(120)
+    assert levels.s1 == pytest.approx(92.36)
+    assert levels.s2 == pytest.approx(87.64)
+    assert levels.s3 == pytest.approx(80)
+
+
+def test_camarilla_levels_match_quantalib_documented_constants() -> None:
+    levels = calculate_pivot_levels(
+        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC),
+        method=PivotMethod.CAMARILLA,
+    )
+    assert levels.r1 == pytest.approx(100 + 20 * (1.0833 / 12))
+    assert levels.r2 == pytest.approx(100 + 20 * (1.1666 / 12))
+    assert levels.r3 == pytest.approx(100 + 20 * (1.25 / 12))
+    assert levels.r4 == pytest.approx(100 + 20 * (1.5 / 12))
+    assert levels.s4 == pytest.approx(100 - 20 * (1.5 / 12))
+
+
+def test_woodie_has_three_support_and_resistance_levels() -> None:
+    levels = calculate_pivot_levels(
+        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC),
+        method=PivotMethod.WOODIE,
+    )
+    assert levels.r3 == pytest.approx(130)
+    assert levels.s3 == pytest.approx(70)
+    assert levels.r4 is None
+    assert levels.s4 is None
+
+
+def test_demark_bullish_and_bearish_open_close_branches() -> None:
+    as_of = datetime(2026, 1, 2, tzinfo=UTC)
+    bullish = calculate_pivot_levels(
+        source_candle(open_price=95, close=105), as_of=as_of,
+        method=PivotMethod.DEMARK,
+    )
+    bearish = calculate_pivot_levels(
+        source_candle(open_price=105, close=95), as_of=as_of,
+        method=PivotMethod.DEMARK,
+    )
+    assert bullish.pp == pytest.approx(102.5)
+    assert bullish.r1 == pytest.approx(115)
+    assert bullish.s1 == pytest.approx(95)
+    assert bearish.pp == pytest.approx(97.5)
+    assert bearish.r1 == pytest.approx(105)
+    assert bearish.s1 == pytest.approx(85)
