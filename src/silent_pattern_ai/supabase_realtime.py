@@ -88,7 +88,7 @@ class SupabaseRealtimeArchiveWatcher:
         ):
             raise ValueError("Reconnect backoff values must be finite, positive and ordered.")
 
-        cursor: datetime | None = None
+        cursor: tuple[datetime, str] | None = None
         backoff = initial_backoff
         topic = f"user:{self.user_id}:market-candles"
 
@@ -174,7 +174,7 @@ class SupabaseRealtimeArchiveWatcher:
         self,
         symbol: str,
         timeframe: str,
-        cursor: datetime | None,
+        cursor: tuple[datetime, str] | None,
         on_candles: CandleHandler,
         access_token: str,
     ) -> datetime | None:
@@ -186,7 +186,7 @@ class SupabaseRealtimeArchiveWatcher:
             )
             if batch:
                 await self._deliver(on_candles, batch)
-                cursor = batch[-1].candle.opened_at
+                cursor = (batch[-1].candle.opened_at, batch[-1].idempotency_key)
             return cursor
 
         while True:
@@ -195,12 +195,13 @@ class SupabaseRealtimeArchiveWatcher:
                 symbol,
                 timeframe,
                 limit=1000,
-                after=cursor,
+                after=cursor[0],
+                after_idempotency_key=cursor[1],
             )
             if not batch:
                 break
             await self._deliver(on_candles, batch)
-            next_cursor = batch[-1].candle.opened_at
+            next_cursor = (batch[-1].candle.opened_at, batch[-1].idempotency_key)
             if next_cursor <= cursor:
                 raise SupabaseRealtimeError("Archive cursor did not advance; refusing an infinite loop.")
             cursor = next_cursor
