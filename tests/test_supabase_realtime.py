@@ -254,7 +254,9 @@ def test_empty_initial_archive_does_not_misclassify_first_live_candle_as_seed():
 
         def handler(delivery):
             delivered.append(delivery)
-            if delivery.kind == ArchiveDeliveryKind.INCREMENTAL:
+            if delivery.kind == ArchiveDeliveryKind.INITIAL_SNAPSHOT:
+                asyncio.get_running_loop().call_soon(channel.callback, {"payload": {}})
+            else:
                 stop.set()
 
         async def client_factory(_url, _key):
