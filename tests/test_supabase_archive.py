@@ -183,9 +183,10 @@ def test_composite_cursor_includes_other_rows_at_the_same_open_time():
     )
 
     query = parse_qs(urlparse(captured["request"].full_url).query)
-    assert query["or"] == [
+    expected_filter = (
         "(opened_at.gt.2026-12-15T20:05:00+00:00,"
         "and(opened_at.eq.2026-12-15T20:05:00+00:00,"
         "idempotency_key.gt.BiQuote|BTCUSD|5m|2026-12-15T20:05:00Z))"
-    ]
+    )
+    assert query["or"] == [expected_filter]
     assert query["order"] == ["opened_at.asc,idempotency_key.asc"]
