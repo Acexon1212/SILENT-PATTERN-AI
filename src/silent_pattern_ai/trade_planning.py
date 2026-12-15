@@ -77,8 +77,9 @@ def build_style_trade_plan(
     if config is None:
         return {"status": "WAIT", "reason": "Unknown trading style."}
     stale = stale_timeframes or set()
-    missing = [tf for tf in config.values()
-               if len(candles_by_timeframe.get(tf, ())) < 20 or tf in stale]
+    missing = [tf for tf in set(config.values()) | {"1d"}
+               if (len(candles_by_timeframe.get(tf, ())) < (1 if tf == "1d" else 20))
+               or tf in stale]
     if missing:
         return {"status": "WAIT", "reason": "Missing, insufficient or stale timeframe archive: "
                 + ", ".join(missing), "timeframes": config, "pivot_levels": list(pivot_levels)}
