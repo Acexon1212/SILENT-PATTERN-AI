@@ -50,6 +50,9 @@ function setConnectionState(state, detail = "") {
   }
   setText("sidebar-core-status", state === "CONNECTED" ? "Archive connected" : state);
   setText("system-status", state === "CONNECTED" ? "CORE CONNECTED" : state === "ARCHIVE ONLY" ? "ARCHIVE ONLY" : state);
+  setText("overview-health-badge", state === "CONNECTED" ? "CONNECTED" : state);
+  setText("overview-source-state", state === "CONNECTED" || state === "ARCHIVE ONLY" ? "SILENT CORE · Supabase" : state);
+  setText("overview-stream-state", state === "CONNECTED" ? "Private Realtime subscribed" : "Not confirmed");
   if (detail && authMessage) authMessage.textContent = detail;
 }
 
@@ -137,6 +140,7 @@ async function loadCandles(symbol, timeframe) {
   activeSeries = { symbol, timeframe };
   renderCandles(rows, symbol, timeframe);
   setText("last-candle-label", rows.length ? formatTime(rows[rows.length - 1].closed_at) : "No candles");
+  setText("overview-last-candle", rows.length ? formatTime(rows[rows.length - 1].closed_at) : "No candles");
   setText("chart-title", symbol + " · " + timeframe + " · " + rows.length + " CLOSED BARS");
   setText("archive-read-label", rows.length + " VERIFIED CANDLES");
   setText("scanner-count", "0 DETECTIONS · " + rows.length + " BARS");
@@ -238,6 +242,7 @@ async function connectArchive(session) {
   connectButton.hidden = true;
   disconnectButton.hidden = false;
   const series = await fetchSeriesIndex();
+  setText("overview-archive-state", series.length ? series.length + " archived series found" : "No candles for this account");
   if (series.length) await chooseSeries();
   else {
     setText("chart-title", "No CORE candles found for this account");
@@ -277,6 +282,14 @@ async function connectArchive(session) {
   setText("realtime-label", "SUBSCRIBING…");
   setText("sidebar-core-status", "Archive loaded");
   if (!series.length) setConnectionState("ARCHIVE ONLY", "Authentication succeeded, but no owner-scoped CORE candles were found yet.");
+  const scannerEyebrow = byId("scanner-empty-eyebrow");
+  const scannerTitle = byId("scanner-empty-title");
+  const scannerCopy = byId("scanner-empty-copy");
+  if (scannerEyebrow) scannerEyebrow.textContent = series.length ? "CLOSED CANDLE ARCHIVE CONNECTED" : "NO ARCHIVE HISTORY";
+  if (scannerTitle) scannerTitle.textContent = series.length ? "Market data is ready. Detection engine is next." : "No CORE candles found yet.";
+  if (scannerCopy) scannerCopy.textContent = series.length
+    ? "Authenticated, provenance-tagged closed candles are available. The detector execution API is not yet connected to this browser interface, so no pattern candidates are being invented."
+    : "Authentication succeeded, but this account has no archived SILENT CORE candle series yet.";
 }
 
 async function disconnectArchive() {
