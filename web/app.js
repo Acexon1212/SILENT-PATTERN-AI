@@ -142,6 +142,12 @@ async function loadCandles(symbol, timeframe) {
   setText("last-candle-label", rows.length ? formatTime(rows[rows.length - 1].closed_at) : "No candles");
   setText("overview-last-candle", rows.length ? formatTime(rows[rows.length - 1].closed_at) : "No candles");
   setText("chart-title", symbol + " · " + timeframe + " · " + rows.length + " CLOSED BARS");
+  const latestRow = rows[rows.length - 1];
+  setText("explorer-source", latestRow ? latestRow.provider + " / " + latestRow.feed : "—");
+  setText("explorer-observed", latestRow ? formatTime(latestRow.observed_at) : "—");
+  setText("explorer-archive", latestRow ? latestRow.close_evidence : "—");
+  if (instrumentFilter) instrumentFilter.value = symbol;
+  if (timeframeFilter) timeframeFilter.value = timeframe;
   setText("archive-read-label", rows.length + " VERIFIED CANDLES");
   setText("scanner-count", "0 DETECTIONS · " + rows.length + " BARS");
   const chartStatus = document.querySelector("#page-explorer .chart-panel .status-tag");
