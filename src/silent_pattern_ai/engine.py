@@ -94,7 +94,7 @@ def run_event_driven_backtest(
     strategy: Strategy,
     *,
     initial_cash: float,
-    cost_model: CostModel = CostModel(),
+    cost_model: CostModel | None = None,
 ) -> BacktestResult:
     """Run a deterministic next-bar-open, cash-backed, long-only simulation.
 
@@ -105,6 +105,7 @@ def run_event_driven_backtest(
     if not isfinite(initial_cash) or initial_cash <= 0:
         raise ValueError("initial_cash must be finite and positive")
 
+    cost_model = cost_model or CostModel()
     cash = float(initial_cash)
     units = 0.0
     average_entry: float | None = None
