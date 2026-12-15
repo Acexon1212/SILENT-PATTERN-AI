@@ -7,6 +7,7 @@ from math import floor, isfinite
 
 from .backtesting import CostModel
 
+
 class TradeSide(StrEnum):
     LONG = "LONG"
     SHORT = "SHORT"
