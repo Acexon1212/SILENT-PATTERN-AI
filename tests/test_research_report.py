@@ -1,5 +1,5 @@
-from datetime import datetime, timezone
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -8,7 +8,7 @@ from silent_pattern_ai.models import PatternEvidence, PriceLevels, SignalStatus
 from silent_pattern_ai.research_report import build_research_report
 
 
-NOW = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 
 
 def result(*, status="READY", evidence=(), issues=(), reasons=()):
