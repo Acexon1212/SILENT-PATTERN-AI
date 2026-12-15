@@ -192,10 +192,10 @@ def scan_patterns(
         frame_age = max(0.0, (datetime.now(UTC) - rows[-1].observed_at).total_seconds())
         if frame_age > timeframe_seconds(frame) * 3:
             stale_timeframes.add(frame)
-        if len(rows) < 20:
-            continue
         frame_candles = tuple(item.candle for item in rows)
         candles_by_timeframe[frame] = frame_candles
+        if len(rows) < 20:
+            continue
         structures_by_timeframe[frame] = analyze_market_structure(
             frame_candles, as_of=frame_candles[-1].closed_at
         )
