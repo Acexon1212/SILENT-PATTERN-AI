@@ -86,3 +86,31 @@ Completed-session aggregation is now implemented as an explicit caller-supplied 
 **COMPLETE — formula engine and completed daily/weekly period aggregation have automated CI coverage.** Supports Classic, Fibonacci, Camarilla, Woodie and DeMark levels; timezone-aware as-of guard; source provenance; trade-plan geometry helper; intraday-to-session aggregation; and daily-session-to-week aggregation with explicit market-closure gaps, missing-session checks and DST-safe UTC duration checks. See `PIVOT_POINT_RESEARCH.md`.
 
 Phase 4 does not claim to provide instrument calendars, a SILENT CORE live-feed bridge, market-structure-derived entry/SL/TP, or MTF confluence. Those are later checkpoints. A caller must supply the instrument's correct timezone/session boundaries and expected weekly session windows; the library intentionally does not guess market calendars or holidays.
+
+
+## Phase 3 and Phase 4 completion record — 2026-12-15
+
+### Phase 3 — COMPLETE
+- All 17 registered candidates remain preserved; none was removed.
+- Rechecked current public repository snapshots and GitHub licence metadata.
+- Read available root licence files and corrected the candidate register where repository metadata and licence files differ.
+- TradingPatternScanner has no root LICENSE file in the inspected snapshot and GitHub reports `NOASSERTION`; do not assume reuse rights. Its published accuracy figures are based on synthetic data.
+- Smart Money Concepts has no root licence file in the inspected snapshot; no code reuse without explicit permission.
+- SMC Zones explicitly carries PolyForm Noncommercial 1.0.0.
+- Chart Pattern Backtester remains unavailable (GitHub 404); it is retained but not represented as audited.
+- All other accessible candidates' licence identifiers and commit snapshots are recorded in `CANDIDATE_REGISTER.md`.
+- Feature inventory and final dispositions are recorded in `REPOSITORY_FEATURE_AUDIT.md`.
+- Phase 3 completion means candidate discovery, feature inventory, source availability and licence screening are documented. It does not certify detector accuracy, profitability, or permission to copy code beyond each licence.
+
+### Phase 4 — COMPLETE
+- Native Classic, Fibonacci, Camarilla, Woodie and DeMark formulas.
+- Explicit prior-completed-candle `as_of` guard and source-candle provenance.
+- Completed session aggregation from contiguous, fully covered source bars.
+- Completed larger-period aggregation from caller-specified completed sessions, allowing explicit market-closure gaps.
+- UTC duration/continuity checks handle daylight-saving offset transitions.
+- Invalid, partial, missing, duplicate, overlapping, out-of-order, mixed-series, non-finite and negative-volume inputs are rejected.
+- Trade-plan geometry helper validates supplied entry/stop/target geometry only; it does not create signals or invent levels.
+- Added independent non-symmetric formula fixtures, including DeMark bullish/bearish/equal branches, and expanded session-integrity edge-case tests.
+- GitHub Actions run #85 passed: **72 tests passed** and **Ruff clean**.
+
+The caller still owns the instrument-specific market calendar: correct crypto daily boundary, FX broker rollover, exchange session, holidays, timezone and expected weekly sessions must be supplied explicitly. Phase 4 does not implement those calendars, the SILENT CORE bridge, market-structure detectors, multi-timeframe confluence or live signals; those remain later checkpoints.
