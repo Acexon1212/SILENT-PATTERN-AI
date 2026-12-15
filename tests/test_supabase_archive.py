@@ -148,3 +148,25 @@ def test_rejects_volume_values_that_conflict_with_their_provenance_label():
     reader, _ = reader_for([malformed])
     with pytest.raises(SupabaseArchiveError, match="must not contain volume values"):
         reader.fetch_closed_candles("BTCUSD", "5m")
+
+
+def test_cursor_query_fetches_only_newer_candles_in_ascending_order():
+    from datetime import UTC, datetime
+
+    after = datetime(2026, 12, 15, 20, 5, tzinfo=UTC)
+    reader, captured = reader_for([row("2026-12-15T20:10:00Z")])
+    candles = reader.fetch_closed_candles("BTCUSD", "5m", after=after, limit=1000)
+
+    query = parse_qs(urlparse(captured["request"].full_url).query)
+    assert query["opened_at"] == ["gt.2026-12-15T20:05:00+00:00"]
+    assert query["order"] == ["opened_at.asc"]
+    assert len(candles) == 1
+    assert candles[0].candle.opened_at == datetime(2026, 12, 15, 20, 10, tzinfo=UTC)
+
+
+def test_cursor_must_be_timezone_aware():
+    from datetime import datetime
+
+    reader, _ = reader_for([])
+    with pytest.raises(ValueError, match="timezone-aware"):
+        reader.fetch_closed_candles("BTCUSD", "5m", after=datetime(2026, 12, 15, 20, 5))
