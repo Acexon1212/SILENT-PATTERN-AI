@@ -231,3 +231,11 @@ The MTF result also exposes confirmed institutional/harmonic pattern labels per 
 Verification: GitHub Actions run #169 succeeded on commit `6d5c66fc77aec485d15bafee4b53338db65bdbac`: **125 tests passed** and Ruff reported **All checks passed**. This validates controlled implementation mechanics, not genuine-market predictive accuracy, live provider authentication or profitability.
 
 Phase 7 is now materially expanded but remains separate from the SILENT CORE live bridge (checkpoint 9), independent detector replay on genuine archives (checkpoint 17), and trade-plan generation (checkpoint 8).
+
+## Phase 8 — evidence-gated trade-plan generation (first vertical slice)
+
+Added `src/silent_pattern_ai/trade_plan.py` and `tests/test_trade_plan.py`. The generator requires fully ALIGNED multi-timeframe analysis and complete directional-meter coverage. It derives LONG/SHORT only from unanimous MTF bias and accepts entry, stop and target prices only as caller-supplied `PriceEvidence` with source identifiers, timestamps and explicit confirmation.
+
+The generator validates that every supplied level is finite, positive, confirmed and observed no later than `as_of`. It delegates geometric validation and nearest-two-target selection to the existing pivot-point trade-plan helper. A plan is QUALIFIED only when stop geometry is valid and two supplied targets meet the configured minimum reward/risk. Otherwise it returns WAIT with reasons and no fabricated prices.
+
+Tests cover long and short plans, mixed/incomplete MTF rejection, insufficient reward/risk, unconfirmed/future price evidence and missing levels. This is a plan-assembly contract, not a live signal feed: actual confirmed entry/stop/target proposals must be supplied by upstream detectors and SILENT CORE integration. No position sizing, order placement, probability or profitability claim is included.
