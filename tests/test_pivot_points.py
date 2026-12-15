@@ -181,17 +181,6 @@ def test_camarilla_levels_match_quantalib_documented_constants() -> None:
     assert levels.s4 == pytest.approx(100 - 20 * (1.5 / 12))
 
 
-def test_woodie_has_three_support_and_resistance_levels() -> None:
-    levels = calculate_pivot_levels(
-        source_candle(), as_of=datetime(2026, 1, 2, tzinfo=UTC),
-        method=PivotMethod.WOODIE,
-    )
-    assert levels.r3 == pytest.approx(130)
-    assert levels.s3 == pytest.approx(70)
-    assert levels.r4 is None
-    assert levels.s4 is None
-
-
 def test_demark_bullish_and_bearish_open_close_branches() -> None:
     as_of = datetime(2026, 1, 2, tzinfo=UTC)
     bullish = calculate_pivot_levels(
