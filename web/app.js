@@ -309,7 +309,7 @@ function renderPatternTradePlan(pattern) {
       "R:R TP1 " + plan.risk_reward_1 + ":1 · TP2 " + plan.risk_reward_2 +
       ":1. MTF " + Object.values(plan.timeframes || {}).join(" / ") + ". Pivot families: " +
       (plan.pivot_families || []).join(", ") + ". Conditional research levels, not orders."
-    : (plan?.reason || "No valid confirmed multi-timeframe, pivot and structural geometry. Entry, TP1, TP2 and SL remain unavailable.");
+    : (plan?.reason || "No valid confirmed multi-timeframe, pivot and structural geometry. Entry, TP1, TP2 and SL remain unavailable."));
 
   const mtfNode = byId("pattern-mtf-status");
   if (mtfNode) {
