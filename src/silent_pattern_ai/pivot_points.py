@@ -33,10 +33,10 @@ class PivotLevels:
     source_closed_at: datetime
     pp: float
     r1: float
-    r2: float
+    r2: float | None
     r3: float | None
     s1: float
-    s2: float
+    s2: float | None
     s3: float | None
     r4: float | None
     s4: float | None
@@ -118,8 +118,8 @@ def calculate_pivot_levels(
     else:
         raise ValueError(f"unsupported pivot method: {method}")
 
-    levels = (pp, r1, r2, s1, s2)
-    optional_levels = (r3, s3, r4, s4)
+    levels = (pp, r1, s1)
+    optional_levels = (r2, s2, r3, s3, r4, s4)
     if not all(math.isfinite(value) for value in levels):
         raise ValueError("pivot calculation produced a non-finite level")
     if not all(value is None or math.isfinite(value) for value in optional_levels):
