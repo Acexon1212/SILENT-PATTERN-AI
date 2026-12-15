@@ -159,6 +159,7 @@ class SupabaseArchiveReader:
         *,
         limit: int = 500,
         after: datetime | None = None,
+        after_idempotency_key: str | None = None,
     ) -> list[ArchivedCandle]:
         normalized_symbol = symbol.strip().upper()
         normalized_timeframe = timeframe.strip().lower()
@@ -170,6 +171,10 @@ class SupabaseArchiveReader:
             raise ValueError("limit must be an integer from 1 to 1000.")
         if after is not None and (after.tzinfo is None or after.utcoffset() is None):
             raise ValueError("after must be timezone-aware.")
+        if after_idempotency_key is not None and after is None:
+            raise ValueError("after_idempotency_key requires after.")
+        if after_idempotency_key is not None and not after_idempotency_key:
+            raise ValueError("after_idempotency_key must be non-empty.")
 
         filters = {
                 "select": (
@@ -179,11 +184,22 @@ class SupabaseArchiveReader:
                 "symbol": f"eq.{normalized_symbol}",
                 "timeframe": f"eq.{normalized_timeframe}",
                 "close_evidence": "eq.PROVIDER_ISOPEN_FALSE",
-                "order": "opened_at.asc" if after is not None else "opened_at.desc",
+                "order": (
+                    "opened_at.asc,idempotency_key.asc"
+                    if after is not None
+                    else "opened_at.desc,idempotency_key.desc"
+                ),
                 "limit": str(limit),
         }
         if after is not None:
-            filters["opened_at"] = f"gt.{after.isoformat()}"
+            timestamp = after.isoformat()
+            if after_idempotency_key is None:
+                filters["opened_at"] = f"gt.{timestamp}"
+            else:
+                filters["or"] = (
+                    f"(opened_at.gt.{timestamp},"
+                    f"and(opened_at.eq.{timestamp},idempotency_key.gt.{after_idempotency_key}))"
+                )
         query = urlencode(filters)
         request = Request(
             f"{self.project_url}/rest/v1/market_candles?{query}",
@@ -213,5 +229,5 @@ class SupabaseArchiveReader:
             _row_to_archived_candle(row, normalized_symbol, normalized_timeframe)
             for row in payload
         ]
-        candles.sort(key=lambda item: item.candle.opened_at)
+        candles.sort(key=lambda item: (item.candle.opened_at, item.idempotency_key))
         return candles
