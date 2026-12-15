@@ -2,8 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from silent_pattern_ai import multi_timeframe as mtf
-from silent_pattern_ai.models import Candle
+import silent_pattern_ai.models as models
+import silent_pattern_ai.multi_timeframe as mtf
 
 
 DURATIONS = {"1d": 86400, "4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
@@ -25,7 +25,7 @@ def series(timeframe, as_of, *, direction="BULLISH", count=7):
     for index in range(count):
         offset = count - index
         opened = as_of - timedelta(seconds=seconds * offset)
-        rows.append(Candle(
+        rows.append(models.Candle(
             "BTCUSDT", timeframe, opened, opened + timedelta(seconds=seconds),
             opens[index], highs[index], lows[index], closes[index], None,
             tick_volume=100 + index, volume_source="BiQuote",
@@ -89,7 +89,7 @@ def test_rejects_future_candle_and_mismatched_timeframe_key():
     as_of = datetime(2026, 1, 10, tzinfo=UTC)
     data = all_series(as_of)
     last = data["5m"][-1]
-    data["5m"][-1] = Candle(
+    data["5m"][-1] = models.Candle(
         last.symbol, last.timeframe, last.opened_at,
         last.closed_at + timedelta(minutes=5),
         last.open, last.high, last.low, last.close, last.volume,
