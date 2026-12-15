@@ -263,6 +263,53 @@ function renderCandles(rows, symbol, timeframe) {
   }
 }
 
+function renderPatternMeter(result) {
+  const meter = byId("pattern-direction-meter");
+  const positionNode = byId("pattern-meter-label");
+  const reasonNode = byId("pattern-meter-reason");
+  const statusNode = byId("pattern-meter-status");
+  const supplied = result?.directional_meter || {};
+  const valid = result?.status === "ANALYZED" && Number(result?.candle_count) >= 100;
+  const position = valid ? supplied.position : "WAIT / UNASSESSED";
+  const classes = {
+    "STRONG SELL": "meter-reading-strong-sell",
+    "SELL": "meter-reading-sell",
+    "NEUTRAL": "meter-reading-neutral",
+    "BUY": "meter-reading-buy",
+    "STRONG BUY": "meter-reading-strong-buy",
+    "WAIT / UNASSESSED": "meter-reading-wait",
+  };
+  if (meter) meter.className = "direction-meter " + (classes[position] || classes["WAIT / UNASSESSED"]);
+  if (meter) meter.setAttribute("aria-label", position);
+  if (positionNode) positionNode.textContent = position;
+  if (reasonNode) reasonNode.textContent = supplied.reason || "Waiting for fresh, non-conflicting closed-candle evidence.";
+  if (statusNode) {
+    statusNode.textContent = valid ? "ARCHIVE ANALYSED" : "WAIT";
+    statusNode.className = "status-tag " + (valid ? "connected" : "pending");
+  }
+}
+
+function renderPatternTradePlan(pattern) {
+  const plan = pattern?.trade_plan;
+  const valid = Boolean(plan && plan.status === "CONDITIONAL" &&
+    [plan.entry, plan.tp1, plan.tp2, plan.sl].every(value => Number.isFinite(Number(value))));
+  setText("pattern-plan-status", valid ? "CONDITIONAL · VERIFY MTF" : "WAIT / UNASSESSED");
+  setText("pattern-plan-entry", valid ? formatPrice(plan.entry) : "—");
+  setText("pattern-plan-tp1", valid ? formatPrice(plan.tp1) : "—");
+  setText("pattern-plan-tp2", valid ? formatPrice(plan.tp2) : "—");
+  setText("pattern-plan-sl", valid ? formatPrice(plan.sl) : "—");
+  setText("pattern-plan-note", valid
+    ? "Entry from latest confirmed close; SL and targets from confirmed swing structure. " +
+      "R:R TP1 " + plan.risk_reward_1 + ":1 · TP2 " + plan.risk_reward_2 +
+      ":1. Single timeframe only: confirm multi-timeframe alignment and fresh price in CORE."
+    : "No valid confirmed swing geometry for all four levels. The app will not invent Entry, TP1, TP2 or SL.");
+}
+
+function formatPrice(value) {
+  const number = safeNumber(value);
+  return number === null ? "—" : number.toLocaleString("en-US", { maximumSignificantDigits: 9 });
+}
+
 function renderPatternRows() {
   const body = byId("scanner-rows");
   if (!body) return;
@@ -288,7 +335,7 @@ function renderPatternRows() {
       const row = document.createElement("tr");
       const values = [activeSeries?.symbol || "—", pattern.name || pattern.type,
         activeSeries?.timeframe || "—", pattern.status || "UNVERIFIED",
-        pattern.detector_id || "Native detector", formatTime(pattern.confirmed_at)];
+        pattern.trade_plan ? "CONDITIONAL PLAN" : "WAIT / NO PLAN", formatTime(pattern.confirmed_at)];
       values.forEach(value => {
         const cell = document.createElement("td");
         cell.textContent = value;
@@ -313,6 +360,7 @@ function renderPatternRows() {
         setText("explorer-source", pattern.detector_id || "Native detector");
         setText("explorer-observed", formatTime(pattern.confirmed_at));
         setText("explorer-archive", pattern.status || "UNVERIFIED");
+        renderPatternTradePlan(pattern);
         showPage("explorer");
       });
       body.appendChild(row);
@@ -322,7 +370,7 @@ function renderPatternRows() {
 }
 
 async function runPatternScan() {
-  if (!currentUserId || !activeSeries) return;
+  if (!currentUserId || !activeSeries) { renderPatternMeter(null); return; }
   setText("scanner-empty-eyebrow", "RUNNING NATIVE DETECTORS");
   setText("scanner-empty-title", "Scanning confirmed candles…");
   setText("scanner-empty-copy", "Checking the authenticated SILENT CORE archive with closed-candle detector implementations.");
@@ -338,6 +386,7 @@ async function runPatternScan() {
   if (!response.ok) throw new Error(result.detail || "Pattern scan request failed (" + response.status + ").");
   activeScan = result;
   latestPatterns = Array.isArray(result.patterns) ? result.patterns : [];
+  renderPatternMeter(result);
   const stale = result.status === "STALE_DATA";
   setText("scanner-empty-eyebrow", stale ? "STALE ARCHIVE" : "NATIVE DETECTOR RESULT");
   setText("scanner-empty-title", stale ? "Historical findings only." :
