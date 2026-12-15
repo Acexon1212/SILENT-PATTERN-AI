@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from .models import Candle
 
@@ -85,7 +85,7 @@ def assess_series_coverage(
         previous = candle
 
     latest = candles[-1].closed_at
-    age = (as_of.astimezone(timezone.utc) - latest.astimezone(timezone.utc)).total_seconds()
+    age = (as_of.astimezone(UTC) - latest.astimezone(UTC)).total_seconds()
     if age < 0:
         invalid.append("latest candle closes after as_of")
     freshness = "FRESH" if 0 <= age <= maximum_age.total_seconds() else "STALE"
@@ -100,15 +100,15 @@ def assess_series_coverage(
                 raise ValueError("expected session boundaries must be timezone-aware")
             if start >= end:
                 raise ValueError("expected session windows must have positive duration")
-            windows.append((start.astimezone(timezone.utc), end.astimezone(timezone.utc)))
+            windows.append((start.astimezone(UTC), end.astimezone(UTC)))
         observed = {
-            (c.opened_at.astimezone(timezone.utc), c.closed_at.astimezone(timezone.utc))
+            (c.opened_at.astimezone(UTC), c.closed_at.astimezone(UTC))
             for c in candles if c.is_timezone_aware
         }
         missing = sum((start, end) not in observed for start, end in windows)
         straddles = any(
-            not any(start <= c.opened_at.astimezone(timezone.utc)
-                    and c.closed_at.astimezone(timezone.utc) <= end
+            not any(start <= c.opened_at.astimezone(UTC)
+                    and c.closed_at.astimezone(UTC) <= end
                     for start, end in windows)
             for c in candles if c.is_timezone_aware
         )
