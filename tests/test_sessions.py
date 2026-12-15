@@ -220,3 +220,98 @@ def test_weekly_aggregation_rejects_period_not_yet_closed() -> None:
             as_of=windows[-1][1] - timedelta(hours=1),
             target_timeframe="1w",
         )
+
+
+def test_session_aggregation_rejects_out_of_order_and_mixed_series() -> None:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    bars = session_bars(start)
+    with pytest.raises(ValueError, match="contiguously"):
+        aggregate_completed_session(
+            [bars[1], bars[0], bars[2]],
+            session_open=start,
+            session_close=start + timedelta(hours=3),
+            as_of=start + timedelta(hours=3),
+            target_timeframe="1d",
+            expected_source_interval=timedelta(hours=1),
+        )
+
+    mixed_symbol = [bars[0], Candle(
+        "ETHUSDT", "1h", bars[1].opened_at, bars[1].closed_at,
+        100, 102, 99, 101, 2,
+    ), bars[2]]
+    with pytest.raises(ValueError, match="same symbol and timeframe"):
+        aggregate_completed_session(
+            mixed_symbol,
+            session_open=start,
+            session_close=start + timedelta(hours=3),
+            as_of=start + timedelta(hours=3),
+            target_timeframe="1d",
+            expected_source_interval=timedelta(hours=1),
+        )
+
+
+def test_session_aggregation_rejects_negative_volume_and_non_finite_ohlc() -> None:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    negative_volume = [bar(start, volume=-1), *session_bars(start + timedelta(hours=1), 2)]
+    with pytest.raises(ValueError, match="non-negative"):
+        aggregate_completed_session(
+            negative_volume,
+            session_open=start,
+            session_close=start + timedelta(hours=3),
+            as_of=start + timedelta(hours=3),
+            target_timeframe="1d",
+            expected_source_interval=timedelta(hours=1),
+        )
+
+    bad_bar = Candle(
+        "BTCUSDT", "1h", start, start + timedelta(hours=1),
+        100, float("inf"), 99, 101, 2,
+    )
+    with pytest.raises(ValueError, match="finite"):
+        aggregate_completed_session(
+            [bad_bar, *session_bars(start + timedelta(hours=1), 2)],
+            session_open=start,
+            session_close=start + timedelta(hours=3),
+            as_of=start + timedelta(hours=3),
+            target_timeframe="1d",
+            expected_source_interval=timedelta(hours=1),
+        )
+
+
+def test_period_aggregation_rejects_overlapping_expected_sessions() -> None:
+    start = datetime(2026, 1, 5, tzinfo=UTC)
+    windows = [
+        (start, start + timedelta(days=1)),
+        (start + timedelta(hours=12), start + timedelta(days=2)),
+    ]
+    candles = [
+        Candle("EURUSD", "1d", opened, closed, 1.1, 1.2, 1.0, 1.15, 10)
+        for opened, closed in windows
+    ]
+    with pytest.raises(ValueError, match="non-overlapping"):
+        aggregate_completed_period(
+            candles,
+            expected_sessions=windows,
+            period_open=start,
+            period_close=start + timedelta(days=2),
+            as_of=start + timedelta(days=2),
+            target_timeframe="1w",
+        )
+
+
+def test_period_aggregation_rejects_mismatched_source_session() -> None:
+    start = datetime(2026, 1, 5, tzinfo=UTC)
+    windows = [(start, start + timedelta(days=1))]
+    wrong = Candle(
+        "EURUSD", "1d", start + timedelta(hours=1),
+        start + timedelta(days=1, hours=1), 1.1, 1.2, 1.0, 1.15, 10,
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        aggregate_completed_period(
+            [wrong],
+            expected_sessions=windows,
+            period_open=start,
+            period_close=start + timedelta(days=1),
+            as_of=start + timedelta(days=1),
+            target_timeframe="1w",
+        )
