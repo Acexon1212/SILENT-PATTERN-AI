@@ -60,7 +60,8 @@ def aggregate_completed_session(
     expected_open = utc_open
     highs: list[float] = []
     lows: list[float] = []
-    volumes: list[float] = []
+    volumes: list[float | None] = []
+    tick_volumes: list[float | None] = []
     for candle in candles:
         if not candle.is_timezone_aware:
             raise ValueError("source candle timestamps must be timezone-aware")
@@ -74,11 +75,12 @@ def aggregate_completed_session(
             raise ValueError("source candle duration does not match expected interval")
         if candle_close_utc > utc_close:
             raise ValueError("source candle extends beyond the session boundary")
-        values = (candle.open, candle.high, candle.low, candle.close, candle.volume)
+        values = (candle.open, candle.high, candle.low, candle.close)
         if not all(math.isfinite(value) for value in values):
-            raise ValueError("source OHLCV values must be finite")
-        if candle.volume < 0:
-            raise ValueError("source volume must be non-negative")
+            raise ValueError("source OHLC values must be finite")
+        for label, volume in (("volume", candle.volume), ("tick volume", candle.tick_volume)):
+            if volume is not None and (not math.isfinite(volume) or volume < 0):
+                raise ValueError(f"source {label} must be finite and non-negative when supplied")
         if candle.high < max(candle.open, candle.close, candle.low):
             raise ValueError("source high is inconsistent with OHLC")
         if candle.low > min(candle.open, candle.close, candle.high):
@@ -86,6 +88,8 @@ def aggregate_completed_session(
         highs.append(candle.high)
         lows.append(candle.low)
         volumes.append(candle.volume)
+        tick_volumes.append(candle.tick_volume)
+        tick_volumes.append(candle.tick_volume)
         expected_open = candle_close_utc
 
     if expected_open != utc_close:
@@ -100,7 +104,9 @@ def aggregate_completed_session(
         high=max(highs),
         low=min(lows),
         close=candles[-1].close,
-        volume=sum(volumes),
+        volume=sum(value for value in volumes if value is not None) if all(value is not None for value in volumes) else None,
+        tick_volume=sum(value for value in tick_volumes if value is not None) if all(value is not None for value in tick_volumes) else None,
+        volume_source=first.volume_source if all(c.volume_source == first.volume_source for c in candles) else None,
     )
 
 
@@ -161,7 +167,8 @@ def aggregate_completed_period(
     symbol, source_timeframe = first.symbol, first.timeframe
     highs: list[float] = []
     lows: list[float] = []
-    volumes: list[float] = []
+    volumes: list[float | None] = []
+    tick_volumes: list[float | None] = []
     if len(candles) != len(normalized_windows):
         raise ValueError("one completed candle is required for every expected session")
 
@@ -175,11 +182,12 @@ def aggregate_completed_period(
             or candle.closed_at.astimezone(UTC) != expected_close
         ):
             raise ValueError("source candle does not match its expected session window")
-        values = (candle.open, candle.high, candle.low, candle.close, candle.volume)
+        values = (candle.open, candle.high, candle.low, candle.close)
         if not all(math.isfinite(value) for value in values):
-            raise ValueError("source OHLCV values must be finite")
-        if candle.volume < 0:
-            raise ValueError("source volume must be non-negative")
+            raise ValueError("source OHLC values must be finite")
+        for label, volume in (("volume", candle.volume), ("tick volume", candle.tick_volume)):
+            if volume is not None and (not math.isfinite(volume) or volume < 0):
+                raise ValueError(f"source {label} must be finite and non-negative when supplied")
         if candle.high < max(candle.open, candle.close, candle.low):
             raise ValueError("source high is inconsistent with OHLC")
         if candle.low > min(candle.open, candle.close, candle.high):
@@ -197,5 +205,7 @@ def aggregate_completed_period(
         high=max(highs),
         low=min(lows),
         close=candles[-1].close,
-        volume=sum(volumes),
+        volume=sum(value for value in volumes if value is not None) if all(value is not None for value in volumes) else None,
+        tick_volume=sum(value for value in tick_volumes if value is not None) if all(value is not None for value in tick_volumes) else None,
+        volume_source=first.volume_source if all(c.volume_source == first.volume_source for c in candles) else None,
     )
