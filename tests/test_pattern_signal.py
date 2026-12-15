@@ -1,5 +1,5 @@
 from silent_pattern_ai.pattern_signal import (
-    backtest_record_qualifies,
+    backtest_record_qualifies,\n    build_evidence_meter,
     build_pattern_signal,
     evaluate_forward_events,
 )
@@ -49,3 +49,42 @@ def test_unvalidated_patterns_force_wait_and_do_not_create_levels():
     assert result["position"] == "WAIT"
     assert result["bullish_count"] == 0
     assert result["trade_plan"] is None
+
+
+def test_single_unvalidated_pattern_moves_meter_provisionally():
+    result = build_evidence_meter(
+        [{"type": "CANDLESTICK", "direction": "BULLISH", "status": "CONFIRMED"}],
+        [], stale=False, candle_count=80,
+    )
+    assert result["score"] > 0
+    assert result["pattern_count"] == 1
+    assert result["validated_count"] == 0
+    assert result["position"] in {"NEUTRAL", "BUY"}
+
+
+def test_nearby_pivot_and_pattern_strengthen_same_direction():
+    pattern = [{"type": "HARMONIC", "direction": "BULLISH", "status": "CONFIRMED"}]
+    pivot = [{"kind": "SUPPORT", "bias": "BULLISH",
+              "distance_fraction": 0.001, "weight": 0.75}]
+    result = build_evidence_meter(pattern, pivot, stale=False, candle_count=100)
+    assert result["score"] > 40
+    assert result["evidence_state"] == "CONFLUENCE"
+    assert result["pivot_count"] == 1
+
+
+def test_conflicting_pattern_and_pivot_pull_meter_toward_neutral():
+    pattern = [{"type": "ORDER_BLOCK", "direction": "BULLISH", "status": "ACTIVE"}]
+    pivot = [{"kind": "RESISTANCE", "bias": "BEARISH",
+              "distance_fraction": 0.001, "weight": 0.75}]
+    result = build_evidence_meter(pattern, pivot, stale=False, candle_count=100)
+    assert abs(result["score"]) < 10
+    assert result["evidence_state"] == "CONFLICT"
+
+
+def test_stale_or_insufficient_data_forces_wait():
+    result = build_evidence_meter(
+        [{"type": "HARMONIC", "direction": "BEARISH", "status": "CONFIRMED"}],
+        [], stale=True, candle_count=500,
+    )
+    assert result["position"] == "WAIT / UNASSESSED"
+    assert result["score"] == 0
