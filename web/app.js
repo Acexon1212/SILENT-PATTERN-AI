@@ -50,6 +50,8 @@ let realtimeReady = false;
 let automaticRefreshInFlight = false;
 let replayIndex = 19;
 let replayTimer = null;
+let replayScanSequence = 0;
+let replayPatterns = [];
 let researchRows = [];
 
 function setConnectionState(state, detail = "") {
@@ -228,15 +230,50 @@ function renderReplay() {
   if (byId("replay-next")) byId("replay-next").disabled = !ready || index >= count - 1;
 }
 
-function replayStep(delta) {
-  if (latestCandles.length < 20) return;
+async function replayStep(delta) {
+  if (latestCandles.length < 20 || !activeSeries || !currentUserId) return;
   replayIndex = Math.max(19, Math.min(latestCandles.length - 1, replayIndex + delta));
   renderReplay();
-  // Render only the prefix available at this replay timestamp.
+  const sequence = ++replayScanSequence;
+  const prefix = latestCandles.slice(0, replayIndex + 1);
+  const asOf = prefix.at(-1)?.closed_at;
   const savedPatterns = latestPatterns;
+  replayPatterns = [];
   latestPatterns = [];
-  renderCandles(latestCandles.slice(0, replayIndex + 1), activeSeries.symbol, activeSeries.timeframe);
-  latestPatterns = savedPatterns;
+  renderCandles(prefix, activeSeries.symbol, activeSeries.timeframe);
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!data.session?.access_token) throw new Error("CORE session expired.");
+    const response = await fetch(PATTERN_API_URL + "/v1/scan", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + data.session.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        symbol: activeSeries.symbol,
+        timeframe: activeSeries.timeframe,
+        trading_style: tradingStyleFilter?.value || "CLASSIC_INTRADAY",
+        limit: 1000,
+        as_of: asOf,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || "Replay detector request failed (" + response.status + ").");
+    if (sequence !== replayScanSequence) return;
+    replayPatterns = Array.isArray(result.patterns) ? result.patterns : [];
+    latestPatterns = replayPatterns;
+    renderCandles(prefix, activeSeries.symbol, activeSeries.timeframe);
+    setText("replay-candle-detail",
+      "As-of close " + formatTime(asOf) + " · " + replayPatterns.length +
+      " detector findings · " + (result.status === "WAIT_DATA" ? "WAIT_DATA" : "causal scan"));
+    setText("replay-candle-glyph", replayPatterns.length ? String(replayPatterns.length) : "Ⅱ");
+  } catch (error) {
+    if (sequence === replayScanSequence) {
+      setText("replay-candle-detail", "Replay scan unavailable: " + (error?.message || "Unknown error"));
+      setText("replay-candle-glyph", "!");
+    }
+  } finally {
+    if (sequence === replayScanSequence) latestPatterns = savedPatterns;
+  }
 }
 
 function populateResearchChoices() {
@@ -803,8 +840,8 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-byId("replay-previous")?.addEventListener("click", () => replayStep(-1));
-byId("replay-next")?.addEventListener("click", () => replayStep(1));
+byId("replay-previous")?.addEventListener("click", () => replayStep(-1).catch(() => {}));
+byId("replay-next")?.addEventListener("click", () => replayStep(1).catch(() => {}));
 byId("replay-play")?.addEventListener("click", () => {
   if (replayTimer !== null) { stopReplay(); return; }
   if (replayIndex >= latestCandles.length - 1) replayIndex = 19;
@@ -812,7 +849,7 @@ byId("replay-play")?.addEventListener("click", () => {
   byId("replay-play").textContent = "Ⅱ Pause replay";
   replayTimer = window.setInterval(() => {
     if (replayIndex >= latestCandles.length - 1) { stopReplay(); return; }
-    replayStep(1);
+    replayStep(1).catch(() => {});
   }, speed);
 });
 byId("research-instrument")?.addEventListener("change", populateResearchChoices);
