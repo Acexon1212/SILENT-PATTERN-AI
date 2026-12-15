@@ -115,12 +115,13 @@ def test_explicit_timezone_boundaries_handle_dst_offset_change() -> None:
         Candle("EURUSD", "1h", datetime(2026, 3, 8, 3, 0, tzinfo=zone),
                datetime(2026, 3, 8, 4, 0, tzinfo=zone), 1.16, 1.2, 1.1, 1.17, 1),
     ]
-    with pytest.raises(ValueError, match="duration"):
-        aggregate_completed_session(
-            bars,
-            session_open=start,
-            session_close=end,
-            as_of=end,
-            target_timeframe="session",
-            expected_source_interval=timedelta(hours=1),
-        )
+    result = aggregate_completed_session(
+        bars,
+        session_open=start,
+        session_close=end,
+        as_of=end,
+        target_timeframe="session",
+        expected_source_interval=timedelta(hours=1),
+    )
+    assert result.closed_at == end
+    assert result.volume == 3
