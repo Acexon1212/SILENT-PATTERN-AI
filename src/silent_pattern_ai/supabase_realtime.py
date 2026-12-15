@@ -220,6 +220,7 @@ class SupabaseRealtimeArchiveWatcher:
                 else (datetime(1970, 1, 1, tzinfo=UTC), "")
             )
             initial_snapshot_loaded = True
+            return cursor, initial_snapshot_loaded
 
         while True:
             batch = await asyncio.to_thread(
