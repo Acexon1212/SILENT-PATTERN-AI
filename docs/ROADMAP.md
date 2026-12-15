@@ -16,7 +16,7 @@
 | 12 | Cost-aware accounting, portfolio and risk metrics | IMPLEMENTED — CI verified; fixture tests only |
 | 13 | Walk-forward, out-of-sample and robustness diagnostics | IMPLEMENTED — CI verified; no historical strategy run performed |
 | 14 | Remaining detector families: classical, harmonic, SMC/ICT | IMPLEMENTED — Shark/Cypher added; broader market validation remains in checkpoint 17 |
-| 15 | Unified evidence, confluence, ranking and level proposals | IN PROGRESS — MTF alignment and causal live-scanner orchestration foundation added; validated ranking and level proposals pending |
+| 15 | Unified evidence, confluence, ranking and level proposals | IN PROGRESS — independent-group confluence vertical slice implemented; numeric ranking and upstream price-proposal integration pending |
 | 16 | Research application interface and reports | PENDING |
 | 17 | Genuine-market detector and strategy evaluation | PENDING — traceable SILENT CORE data required |
 | 18 | Full regression, security, licence and documentation review | PENDING |
@@ -357,3 +357,8 @@ Added `src/silent_pattern_ai/validation.py`, `tests/test_validation.py` and
   were corrected. GitHub Actions run #274 succeeded on commit
   `6ee386bbbf2478892c4e80409ece60d1c4aa7d70`: **186 tests passed** and Ruff
   reported **All checks passed**. These are controlled software tests only.
+
+
+## Checkpoint 15 — independent evidence confluence slice (implemented; CI pending)
+
+Added `src/silent_pattern_ai/evidence_confluence.py`, its controlled tests and `docs/CHECKPOINT_15_EVIDENCE.md`. Confirmed, point-in-time evidence is grouped by caller-defined independence groups so correlated detector outputs count once. Contradictory evidence inside one group is excluded; opposing independent groups return CONFLICT; incomplete/unconfirmed/future evidence cannot create direction. The result contains no numeric score, probability or confidence ranking. Existing trade-plan generation still requires separately supplied confirmed price evidence; this slice does not invent Entry/TP1/TP2/SL. Ranking calibration and automatic price proposals remain deferred until genuine-market validation in checkpoint 17.
