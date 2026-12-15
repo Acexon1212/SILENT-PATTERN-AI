@@ -1,47 +1,382 @@
-(() => {
-  const pages = ["overview","scanner","explorer","replay","research","settings"];
-  const labels = {overview:"Overview",scanner:"Pattern scanner",explorer:"Pattern explorer",replay:"Replay lab",research:"Research lab",settings:"Connection details"};
-  const navButtons = [...document.querySelectorAll("[data-page]")];
-  function showPage(name) {
-    if (!pages.includes(name)) name = "overview";
-    document.querySelectorAll(".page").forEach(node => node.classList.toggle("active", node.id === "page-" + name));
-    navButtons.forEach(button => button.classList.toggle("active", button.dataset.page === name));
-    document.getElementById("breadcrumb-current").textContent = labels[name];
-    if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
-    window.scrollTo({top:0,behavior:"smooth"});
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+
+const SUPABASE_URL = "https://ddnwyshgthkfebirzxop.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Ww61TCF49IMpi5DIg4HqMw_olukHCn8";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: {
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    flowType: "pkce",
+    persistSession: true,
+    storageKey: "silent-pattern-auth",
+  },
+});
+
+const pages = ["overview", "scanner", "explorer", "replay", "research", "settings"];
+const labels = { overview: "Overview", scanner: "Pattern scanner", explorer: "Pattern explorer", replay: "Replay lab", research: "Research lab", settings: "Connection details" };
+const navButtons = [...document.querySelectorAll("[data-page]")];
+function showPage(name) {
+  if (!pages.includes(name)) name = "overview";
+  document.querySelectorAll(".page").forEach(node => node.classList.toggle("active", node.id === "page-" + name));
+  navButtons.forEach(button => button.classList.toggle("active", button.dataset.page === name));
+  document.getElementById("breadcrumb-current").textContent = labels[name];
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+navButtons.forEach(button => button.addEventListener("click", () => showPage(button.dataset.page)));
+window.addEventListener("hashchange", () => showPage(location.hash.slice(1)));
+showPage(location.hash.slice(1) || "overview");
+
+const byId = id => document.getElementById(id);
+const setText = (id, value) => { const node = byId(id); if (node) node.textContent = value; };
+const authForm = byId("core-auth-form");
+const authMessage = byId("auth-message");
+const connectButton = byId("connect-core-button");
+const disconnectButton = byId("disconnect-core-button");
+const authBadge = byId("connection-badge");
+const instrumentFilter = byId("instrument-filter");
+const timeframeFilter = byId("timeframe-filter");
+let currentUserId = null;
+let archiveChannel = null;
+let activeSeries = null;
+let seriesIndex = [];
+let latestCandles = [];
+let realtimeReady = false;
+
+function setConnectionState(state, detail = "") {
+  if (authBadge) {
+    authBadge.textContent = state;
+    authBadge.className = "status-tag " + (state === "CONNECTED" ? "connected" : state === "ARCHIVE ONLY" ? "pending" : "pending");
   }
-  navButtons.forEach(button => button.addEventListener("click", () => showPage(button.dataset.page)));
-  window.addEventListener("hashchange", () => showPage(location.hash.slice(1)));
-  showPage(location.hash.slice(1) || "overview");
+  setText("sidebar-core-status", state === "CONNECTED" ? "Archive connected" : state);
+  setText("system-status", state === "CONNECTED" ? "CORE CONNECTED" : state === "ARCHIVE ONLY" ? "ARCHIVE ONLY" : state);
+  if (detail && authMessage) authMessage.textContent = detail;
+}
 
-  const familyButtons = [...document.querySelectorAll("[data-family]")];
-  familyButtons.forEach(button => button.addEventListener("click", () => {
-    familyButtons.forEach(item => item.classList.toggle("selected", item === button));
-    const family = button.dataset.family;
-    document.getElementById("scanner-count").textContent = family === "all" ? "0 RECORDS" : "0 " + family.toUpperCase() + " RECORDS";
-  }));
-  const instrument = document.getElementById("instrument-filter");
-  const timeframe = document.getElementById("timeframe-filter");
-  const state = document.getElementById("state-filter");
-  [instrument,timeframe,state].forEach(control => control.addEventListener("input", () => {
-    // Filters are ready for real detection records; never manufacture rows while the CORE bridge is absent.
-    document.getElementById("scanner-count").textContent = "0 RECORDS";
-  }));
+function formatTime(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Africa/Lagos" }).format(date) + " WAT";
+}
 
-  // PWA installation is offered only when the browser supplies a valid install prompt.
-  let installPrompt = null;
-  const installButton = document.getElementById("install-button");
-  window.addEventListener("beforeinstallprompt", event => {
-    event.preventDefault(); installPrompt = event; installButton.hidden = false;
-  });
-  installButton.addEventListener("click", async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    await installPrompt.userChoice;
-    installPrompt = null; installButton.hidden = true;
-  });
+function safeNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
 
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+async function fetchSeriesIndex() {
+  const { data, error } = await supabase
+    .from("market_candles")
+    .select("symbol,timeframe,closed_at,provider,feed")
+    .order("closed_at", { ascending: false })
+    .limit(1000);
+  if (error) throw error;
+  const seen = new Set();
+  seriesIndex = [];
+  for (const row of data || []) {
+    if (!row || typeof row.symbol !== "string" || typeof row.timeframe !== "string") continue;
+    const key = row.symbol + "|" + row.timeframe;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    seriesIndex.push({ symbol: row.symbol, timeframe: row.timeframe, latest: row.closed_at, provider: row.provider, feed: row.feed });
   }
+  renderSeriesChoices();
+  setText("archive-read-label", seriesIndex.length + " SERIES FOUND");
+  return seriesIndex;
+}
+
+function renderSeriesChoices() {
+  const symbols = [...new Set(seriesIndex.map(item => item.symbol))];
+  if (instrumentFilter) {
+    let list = byId("instrument-options");
+    if (!list) {
+      list = document.createElement("datalist");
+      list.id = "instrument-options";
+      instrumentFilter.setAttribute("list", list.id);
+      instrumentFilter.insertAdjacentElement("afterend", list);
+    }
+    list.replaceChildren(...symbols.map(symbol => {
+      const option = document.createElement("option");
+      option.value = symbol;
+      return option;
+    }));
+  }
+  const availableTimeframes = [...new Set(seriesIndex.filter(item => !instrumentFilter?.value || item.symbol === instrumentFilter.value.toUpperCase()).map(item => item.timeframe))];
+  if (timeframeFilter && availableTimeframes.length) {
+    const current = timeframeFilter.value;
+    const choices = ["all", ...availableTimeframes];
+    timeframeFilter.replaceChildren(...choices.map(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value === "all" ? "All available" : value;
+      return option;
+    }));
+    timeframeFilter.value = choices.includes(current) ? current : availableTimeframes[0];
+  }
+}
+
+async function loadCandles(symbol, timeframe) {
+  if (!currentUserId) throw new Error("Sign in before reading the archive.");
+  const { data, error } = await supabase
+    .from("market_candles")
+    .select("idempotency_key,provider,feed,symbol,timeframe,opened_at,closed_at,observed_at,open,high,low,close,volume,tick_volume,volume_source,close_evidence")
+    .eq("symbol", symbol)
+    .eq("timeframe", timeframe)
+    .eq("close_evidence", "PROVIDER_ISOPEN_FALSE")
+    .order("opened_at", { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  const rows = (data || []).filter(row =>
+    row.symbol === symbol && row.timeframe === timeframe &&
+    row.close_evidence === "PROVIDER_ISOPEN_FALSE" &&
+    [row.open, row.high, row.low, row.close].every(value => safeNumber(value) !== null)
+  );
+  rows.sort((a, b) => Date.parse(a.opened_at) - Date.parse(b.opened_at));
+  latestCandles = rows;
+  activeSeries = { symbol, timeframe };
+  renderCandles(rows, symbol, timeframe);
+  setText("last-candle-label", rows.length ? formatTime(rows[rows.length - 1].closed_at) : "No candles");
+  setText("chart-title", symbol + " · " + timeframe + " · " + rows.length + " CLOSED BARS");
+  setText("archive-read-label", rows.length + " VERIFIED CANDLES");
+  setText("scanner-count", "0 DETECTIONS · " + rows.length + " BARS");
+  const chartStatus = document.querySelector("#page-explorer .chart-panel .status-tag");
+  if (chartStatus) {
+    chartStatus.textContent = rows.length ? "ARCHIVE DATA LOADED" : "NO HISTORY";
+    chartStatus.className = "status-tag " + (rows.length ? "connected" : "pending");
+  }
+  const chartEmpty = document.querySelector(".chart-empty-content");
+  if (chartEmpty) {
+    chartEmpty.querySelector("strong").textContent = rows.length ? "Closed-candle archive loaded" : "No candles in this series";
+    chartEmpty.querySelector("small").textContent = rows.length ? "OHLC history is ready for pattern overlays." : "Choose another available instrument or timeframe.";
+    chartEmpty.style.display = rows.length ? "none" : "flex";
+  }
+  return rows;
+}
+
+function renderCandles(rows, symbol, timeframe) {
+  const chart = document.querySelector(".chart-empty");
+  if (!chart) return;
+  let svg = chart.querySelector("#archive-candle-svg");
+  if (!svg) {
+    svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.id = "archive-candle-svg";
+    svg.setAttribute("viewBox", "0 0 1000 500");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Verified closed-candle price history");
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;padding:18px 12px 28px";
+    chart.appendChild(svg);
+  }
+  if (!rows.length) { svg.replaceChildren(); return; }
+  const visible = rows.slice(-100);
+  const highs = visible.map(row => Number(row.high));
+  const lows = visible.map(row => Number(row.low));
+  const max = Math.max(...highs), min = Math.min(...lows);
+  const span = max - min || Math.max(Math.abs(max) * 0.001, 0.000001);
+  const y = price => 450 - ((price - min) / span) * 410;
+  const step = 980 / visible.length;
+  const bodyWidth = Math.max(2, Math.min(8, step * 0.58));
+  const ns = "http://www.w3.org/2000/svg";
+  const nodes = [];
+  for (let i = 0; i < visible.length; i++) {
+    const row = visible[i];
+    const open = Number(row.open), close = Number(row.close), high = Number(row.high), low = Number(row.low);
+    const x = 10 + i * step + step / 2;
+    const rising = close >= open;
+    const color = rising ? "#62d6a3" : "#ed7d89";
+    const wick = document.createElementNS(ns, "line");
+    wick.setAttribute("x1", x); wick.setAttribute("x2", x);
+    wick.setAttribute("y1", y(high)); wick.setAttribute("y2", y(low));
+    wick.setAttribute("stroke", color); wick.setAttribute("stroke-width", "1.5");
+    const body = document.createElementNS(ns, "rect");
+    body.setAttribute("x", x - bodyWidth / 2);
+    body.setAttribute("y", Math.min(y(open), y(close)));
+    body.setAttribute("width", bodyWidth);
+    body.setAttribute("height", Math.max(1.5, Math.abs(y(open) - y(close))));
+    body.setAttribute("fill", color); body.setAttribute("rx", "1");
+    nodes.push(wick, body);
+  }
+  svg.replaceChildren(...nodes);
+  const axis = chart.querySelector(".axis-labels");
+  if (axis) {
+    axis.firstElementChild.textContent = "HIGH " + max.toPrecision(7) + " / LOW " + min.toPrecision(7);
+    axis.lastElementChild.textContent = formatTime(visible[visible.length - 1].closed_at);
+  }
+}
+
+async function chooseSeries() {
+  if (!seriesIndex.length) return;
+  const symbol = (instrumentFilter?.value || seriesIndex[0].symbol).trim().toUpperCase();
+  const timeframe = timeframeFilter?.value && timeframeFilter.value !== "all"
+    ? timeframeFilter.value
+    : (seriesIndex.find(item => item.symbol === symbol)?.timeframe || seriesIndex[0].timeframe);
+  const exists = seriesIndex.some(item => item.symbol === symbol && item.timeframe === timeframe);
+  if (!exists) {
+    const match = seriesIndex.find(item => item.symbol === symbol);
+    if (!match) {
+      setText("chart-title", "No archived series for " + symbol);
+      return;
+    }
+    return loadCandles(match.symbol, match.timeframe);
+  }
+  return loadCandles(symbol, timeframe);
+}
+
+async function connectArchive(session) {
+  const user = session?.user;
+  if (!user?.id) throw new Error("Supabase session has no authenticated user.");
+  if (currentUserId === user.id && archiveChannel) return;
+  if (archiveChannel) {
+    await supabase.removeChannel(archiveChannel);
+    archiveChannel = null;
+  }
+  currentUserId = user.id;
+  realtimeReady = false;
+  setConnectionState("CONNECTING", "Signed in. Checking your SILENT CORE candle archive…");
+  setText("auth-user-label", user.email || "Authenticated");
+  connectButton.hidden = true;
+  disconnectButton.hidden = false;
+  const series = await fetchSeriesIndex();
+  if (series.length) await chooseSeries();
+  else {
+    setText("chart-title", "No CORE candles found for this account");
+    setText("archive-read-label", "0 SERIES FOUND");
+  }
+  const topic = "user:" + user.id + ":market-candles";
+  archiveChannel = supabase.channel(topic, {
+    config: { private: true, broadcast: { ack: true, self: false } },
+  });
+  archiveChannel
+    .on("broadcast", { event: "candles_archived" }, async message => {
+      const payload = message?.payload || {};
+      if (typeof payload.symbol !== "string" || typeof payload.timeframe !== "string") return;
+      setText("last-candle-label", "Broadcast received · refreshing…");
+      try {
+        await fetchSeriesIndex();
+        if (activeSeries && activeSeries.symbol === payload.symbol && activeSeries.timeframe === payload.timeframe) {
+          await loadCandles(payload.symbol, payload.timeframe);
+        }
+        setText("last-candle-label", formatTime(payload.latestClosedAt));
+      } catch (error) {
+        setText("last-candle-label", "Refresh failed");
+        console.error("CORE archive refresh failed", error);
+      }
+    })
+    .subscribe(status => {
+      if (status === "SUBSCRIBED") {
+        realtimeReady = true;
+        setText("realtime-label", "PRIVATE CHANNEL SUBSCRIBED");
+        setConnectionState("CONNECTED", "Authenticated archive read is active. Private Realtime subscription is confirmed.");
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        realtimeReady = false;
+        setText("realtime-label", "CHANNEL " + status);
+        setConnectionState("ARCHIVE ONLY", "Historical archive reads are available, but private Realtime delivery is not currently confirmed.");
+      }
+    });
+  setText("realtime-label", "SUBSCRIBING…");
+  setText("sidebar-core-status", "Archive loaded");
+  if (!series.length) setConnectionState("ARCHIVE ONLY", "Authentication succeeded, but no owner-scoped CORE candles were found yet.");
+}
+
+async function disconnectArchive() {
+  if (archiveChannel) await supabase.removeChannel(archiveChannel);
+  archiveChannel = null;
+  currentUserId = null;
+  activeSeries = null;
+  latestCandles = [];
+  seriesIndex = [];
+  realtimeReady = false;
+  await supabase.auth.signOut();
+  setConnectionState("SIGNED OUT", "Sign in with the same account used by SILENT CORE to read its private candle archive.");
+  setText("auth-user-label", "Not signed in");
+  setText("archive-read-label", "Not checked");
+  setText("realtime-label", "Not checked");
+  setText("last-candle-label", "—");
+  connectButton.hidden = false;
+  disconnectButton.hidden = true;
+}
+
+authForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const email = byId("core-email").value.trim();
+  const password = byId("core-password").value;
+  if (!email || !password) return;
+  connectButton.disabled = true;
+  connectButton.textContent = "Connecting…";
+  authMessage.textContent = "Authenticating with Supabase…";
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (!data.session) throw new Error("Authentication returned no active session.");
+    await connectArchive(data.session);
+    byId("core-password").value = "";
+  } catch (error) {
+    console.error("CORE archive sign-in failed", error);
+    authMessage.textContent = "Connection failed: " + (error?.message || "Check the account and try again.");
+    setConnectionState("SIGN-IN FAILED");
+  } finally {
+    connectButton.disabled = false;
+    connectButton.textContent = "Connect to SILENT CORE";
+  }
+});
+disconnectButton?.addEventListener("click", () => disconnectArchive().catch(error => {
+  authMessage.textContent = "Sign-out error: " + (error?.message || "Unknown error");
+}));
+
+const familyButtons = [...document.querySelectorAll("[data-family]")];
+familyButtons.forEach(button => button.addEventListener("click", () => {
+  familyButtons.forEach(item => item.classList.toggle("selected", item === button));
+  const family = button.dataset.family;
+  setText("scanner-count", "0 " + (family === "all" ? "" : family.toUpperCase() + " ") + "DETECTIONS");
+}));
+[instrumentFilter, timeframeFilter, byId("state-filter")].filter(Boolean).forEach(control => {
+  control.addEventListener("change", () => chooseSeries().catch(error => {
+    authMessage.textContent = "Could not load selected series: " + (error?.message || "Unknown error");
+  }));
+});
+
+let installPrompt = null;
+const installButton = byId("install-button");
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault(); installPrompt = event; installButton.hidden = false;
+});
+installButton?.addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null; installButton.hidden = true;
+});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+
+(async () => {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) {
+    setConnectionState("AUTH ERROR", error.message);
+    return;
+  }
+  if (data.session) {
+    try { await connectArchive(data.session); }
+    catch (failure) {
+      console.error("CORE archive startup failed", failure);
+      setConnectionState("ARCHIVE ERROR", failure?.message || "Could not load archive.");
+    }
+  }
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") {
+      currentUserId = null;
+      if (archiveChannel) supabase.removeChannel(archiveChannel);
+      archiveChannel = null;
+      setConnectionState("SIGNED OUT");
+      setText("auth-user-label", "Not signed in");
+      setText("archive-read-label", "Not checked");
+      setText("realtime-label", "Not checked");
+      connectButton.hidden = false;
+      disconnectButton.hidden = true;
+    } else if (event === "TOKEN_REFRESHED" && session && currentUserId === session.user.id) {
+      setText("auth-user-label", session.user.email || "Authenticated · refreshed");
+    }
+  });
 })();
