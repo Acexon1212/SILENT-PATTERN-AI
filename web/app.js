@@ -295,6 +295,20 @@ function renderPatternRows() {
         row.appendChild(cell);
       });
       row.addEventListener("click", () => {
+        const panel = document.querySelector(".detail-panel");
+        if (panel) {
+          const heading = panel.querySelector("h3");
+          const summary = panel.querySelector("p");
+          if (heading) heading.textContent = pattern.name || pattern.type;
+          if (summary) summary.textContent = (pattern.evidence || pattern.limitations || []).join(" ") ||
+            (pattern.status || "UNVERIFIED") + " · Native detector output from confirmed archive candles.";
+          const values = panel.querySelectorAll(".detail-row strong");
+          if (values[0]) values[0].textContent = formatTime(pattern.formed_at);
+          if (values[1]) values[1].textContent = formatTime(pattern.confirmed_at);
+          if (values[2]) values[2].textContent = formatTime(pattern.confirmed_at);
+          if (values[3]) values[3].textContent = pattern.status === "INVALIDATED" ? "Invalidated" : "Not supplied by this detector";
+          if (values[4]) values[4].textContent = pattern.detector_id || "Native detector";
+        }
         setText("chart-title", (activeSeries?.symbol || "") + " · " + (pattern.name || pattern.type));
         setText("explorer-source", pattern.detector_id || "Native detector");
         setText("explorer-observed", formatTime(pattern.confirmed_at));
