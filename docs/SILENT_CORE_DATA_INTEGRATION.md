@@ -4,6 +4,20 @@
 
 SILENT CORE is the primary live market chart and market-data source for SILENT-PATTERN-AI. SILENT-PATTERN-AI is the analysis and research layer. Do not silently replace SILENT CORE's live feed with yfinance or another historical-download provider.
 
+## Verified SILENT CORE repository facts
+
+Inspected the public `Acexon1212/SILENT-CORE-` repository's README, application entry point, feed adapter and research backtest module.
+
+- Frontend: React + TypeScript + Vite; chart: OpenAlgo Charts 2.7.5.
+- Configured market-data provider: BiQuote REST + SignalR. README describes BiQuote as the sole configured provider for supported instruments.
+- The feed adapter exposes historical bars, closed bars, live candle subscriptions, quote subscriptions and feed status.
+- SILENT CORE stores provider-scoped candles in browser IndexedDB, capped at 12,000 bars per series. The app README says the provider's rolling REST history can be extended as candles are collected.
+- The chart uses provider OHLC bars. The candle mapper currently returns time and OHLC values; its shown Bar shape does not include volume.
+- The app has a Research Lab with an EMA crossover simulator, chronological development/validation/test segments, three sequential rolling slices, next-bar-open fills, and fee/spread/slippage assumptions. It is long-only and unleveraged, with limitations explicitly listed in its source.
+- SILENT CORE is read-only and has no broker execution path.
+
+These are source-code observations, not a live-network verification. The README itself says live API reachability and Android/mobile-network behaviour still require physical-device validation.
+
 ## Responsibility boundary
 
 ### SILENT CORE
@@ -19,7 +33,7 @@ SILENT CORE is the primary live market chart and market-data source for SILENT-P
 
 ## Required integration contract
 
-The actual SILENT CORE transport/API has not yet been inspected or confirmed. Do not invent an endpoint, websocket URL, database table, key or credential. First inspect the SILENT CORE repository and identify the supported feed boundary. Prefer a documented read-only interface or shared normalized event contract.
+The SILENT CORE feed implementation has been inspected, but it is a browser-side TypeScript class and browser IndexedDB cache, not a published cross-application API. Its private BiQuote connection should not be duplicated by SILENT-PATTERN-AI. Do not invent an endpoint, websocket URL, database table, key or credential. The next technical task is to expose a supported read-only export/bridge from SILENT CORE, or a deliberate shared backend interface, and then consume that contract from SILENT-PATTERN-AI.
 
 Each candle event should carry:
 - provider and source identifier;
@@ -32,6 +46,16 @@ Each candle event should carry:
 
 Reject or quarantine malformed candles, duplicates, out-of-order events, mixed instruments/timeframes and unclosed candles for confirmed signals. Keep forming-candle updates provisional. A detector must never mark a pattern CONFIRMED using a candle that is not closed.
 
+## Existing SILENT CORE Research Lab
+
+SILENT CORE already contains a limited EMA-crossover backtesting implementation in `src/research/backtest.ts`. It uses next-bar-open fills, simple fixed fees/spread/slippage, a long-only unleveraged position model, chronological 60/20/20 splits and three fixed-rule rolling slices. It is not yet a general strategy plug-in engine and does not include funding/borrow, partial fills, market impact or broad statistical robustness testing.
+
+SILENT-PATTERN-AI should not unknowingly duplicate this work. First decide whether to:
+- reuse/extend SILENT CORE's existing research engine behind a shared normalized candle contract; or
+- build a separate general strategy engine in SILENT-PATTERN-AI and keep the SILENT CORE Research Lab as its existing limited research feature.
+
+Any expansion must be tested and documented; do not claim the existing EMA module is a complete institutional-grade backtester.
+
 ## Three separate operating paths
 
 1. **Live analysis:** process incoming SILENT CORE candles. Display provisional developing patterns during a forming candle and confirm only after closure.
@@ -40,7 +64,7 @@ Reject or quarantine malformed candles, duplicates, out-of-order events, mixed i
 
 ## Data persistence and coverage
 
-For reliable replay and strategy research, SILENT CORE must expose or allow retention of a historical candle archive. A live chart alone is not a historical dataset. Record provenance and integrity metadata for each stored series. If retention/API access is unavailable, report the missing coverage instead of pretending it exists.
+SILENT CORE currently has a browser IndexedDB candle cache. That cache is scoped to the SILENT CORE browser origin and device; another GitHub Pages app origin cannot directly read it. For reliable replay and strategy research, expose a deliberate export/read-only API or shared backend archive, with explicit permission and data-provider terms compliance. A live chart alone is not a portable historical dataset. Record provenance and integrity metadata for each stored series. If retention/API access is unavailable, report the missing coverage instead of pretending it exists.
 
 ## Security and reliability
 
