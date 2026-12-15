@@ -39,8 +39,9 @@ def reader_for_token(access_token: str) -> SupabaseArchiveReader:
     )
 
 
-async def on_candles(batch):
-    for item in batch:
+def on_candles(delivery):
+    print("Delivery:", delivery.kind, delivery.symbol, delivery.timeframe)
+    for item in delivery.candles:
         print(item.candle, item.provider, item.observed_at)
 
 
@@ -85,3 +86,10 @@ The callback receives normalized `ArchivedCandle` objects, including original pr
 - Each watcher instance tracks one symbol/timeframe. Run one watcher per series or build a supervisor around it.
 - A 500-candle initial snapshot is a bounded warm start, not a full-history export. Cursor catch-up retrieves every later archived row in pages.
 - This module does not run detectors, generate trade plans, backtest strategies or place orders.
+
+
+## Live detector orchestration
+
+Use `delivery.kind` to distinguish the initial history snapshot from subsequent
+newly archived candles. The scanner implementation and its warm-start rules are
+documented in [LIVE_SCANNER.md](LIVE_SCANNER.md).
