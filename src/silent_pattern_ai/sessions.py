@@ -89,7 +89,6 @@ def aggregate_completed_session(
         lows.append(candle.low)
         volumes.append(candle.volume)
         tick_volumes.append(candle.tick_volume)
-        tick_volumes.append(candle.tick_volume)
         expected_open = candle_close_utc
 
     if expected_open != utc_close:
@@ -195,6 +194,7 @@ def aggregate_completed_period(
         highs.append(candle.high)
         lows.append(candle.low)
         volumes.append(candle.volume)
+        tick_volumes.append(candle.tick_volume)
 
     return Candle(
         symbol=symbol,
