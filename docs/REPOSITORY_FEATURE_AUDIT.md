@@ -1,6 +1,6 @@
 # Repository feature audit
 
-**Purpose:** inventory useful capabilities advertised or documented by all 16 registered repositories. This is a source-level triage, not proof that every feature is correct, causal, maintained, licensed for reuse, or suitable for SILENT-PATTERN-AI. No candidate has been removed.
+**Purpose:** inventory useful capabilities advertised or documented by the 17 registered repositories. This is a source-level triage, not proof that every feature is correct, causal, maintained, licensed for reuse, or suitable for SILENT-PATTERN-AI. No candidate has been removed.
 
 ## Feature inventory
 
@@ -12,7 +12,7 @@
 | 4 | [yfinance-ta-patterns](https://github.com/eminsk/yfinance-ta-patterns) | Multi-asset data loading and candle normalization; 61 TA-Lib candlestick patterns; heuristic confluence scoring using relative volume, RSI and divergence; automated ATR-based entry/stop/targets; pattern ranking; next-open long/short strategy backtesting; commissions/slippage; overfitting filters; CLI, dashboard and MCP interface. | README explicitly describes its confluence score as a deterministic heuristic, not win probability. Its bundled backtest claims require source audit and independent reproduction. yfinance is not an ideal canonical feed for every market. MIT badge observed; verify current licence. |
 | 5 | [stock-pattern](https://github.com/BennyThadikaran/stock-pattern) | CLI chart-pattern scanner and plotting; classical and harmonic formations; detects candidates before breakout; configurable scans; separate backtest utility. | README says it detects patterns, not buy/sell signals. GPL-3.0 compatibility and pivot confirmation/look-ahead behaviour need review. |
 | 6 | [pt-lib](https://github.com/tan-yang/pt-lib) | 28 patterns across 11 categories; H&S, double top/bottom, VCP, flags, triangles, trend lines, wedges, channels, multiple tops/bottoms, horizontal support/resistance and 10 harmonic variants; interactive/bulk/grouped CLI scans; backtesting with look-ahead/look-back periods. | GPL-3.0 noted in prior triage. Pivot-based confirmation delay and the meaning of look-ahead/look-back in its backtest must be inspected. |
-| 7 | [TradingPatternScanner](https://github.com/white07S/TradingPatternScanner) | Head-and-shoulders and inverse patterns using rolling windows; Savitzky-Golay smoothing; Kalman filtering; wavelet denoising; confusion-matrix/accuracy analysis. | Its reported 73.5–84.5% accuracy is based on synthetic data, not independently verified live-market outcomes. Treat as experimental research only until real-market tests. |
+| 7 | [TradingPatternScanner](https://github.com/white07S/TradingPatternScanner) | Head-and-shoulders and inverse patterns using rolling windows; Savitzky-Golay smoothing; Kalman filtering; wavelet denoising; confusion-matrix/accuracy analysis. | GitHub reports `NOASSERTION` and no root LICENSE file was found in the inspected snapshot. Do not reuse code without explicit permission. Its reported 73.5–84.5% accuracy is based on synthetic data, not independently verified live-market outcomes. |
 | 8 | [Precise Patterns](https://github.com/BennyThadikaran/precise-patterns) | Event-bus architecture for pivot/pattern events; modular pivot and pattern detectors; chart output; intended live and historical scan workflows. | README describes the project as in progress and CSV storage as temporary/incomplete. GPL-3.0 noted in prior triage. Do not depend on incomplete storage or assume production readiness. |
 | 9 | [Chart Pattern Backtester](https://github.com/juriok/chart-pattern-backtester) | Candidate registered for chart-pattern strategy evaluation. | Current GitHub README fetch returned 404. Feature set, licence and repository identity remain unverified; do not integrate until located and confirmed. |
 | 10 | [HarmonicPatterns](https://github.com/djoffrey/HarmonicPatterns) | Nine harmonic families; completed-pattern and incomplete/predictive D-point scanning; configurable Fibonacci tolerance/strictness; K-line and pattern visualization; OKX example scanner. | MIT observed in prior review. Predictive patterns must remain DEVELOPING until D-point confirmation; inspect ZigZag repainting and pivot delay. |
@@ -65,7 +65,7 @@ Build an independent, strategy-agnostic research engine rather than importing a 
 
 ## Current disposition
 
-All 16 candidates remain in the register. This audit identifies capabilities worth implementing or researching; it does not approve wholesale code imports. The immediate engineering priority is to define the strategy engine contract and cost/fill semantics, then build a small tested vertical slice before adding advanced statistical modules.
+All 17 candidates remain in the register. This audit identifies capabilities worth implementing or researching; it does not approve wholesale code imports. The immediate engineering priority is to define the strategy engine contract and cost/fill semantics, then build a small tested vertical slice before adding advanced statistical modules.
 
 
 ## Pivot-point repository audit
@@ -83,7 +83,7 @@ The proposed multi-timeframe structure is D1/4H bias, H1 trend and levels, 15M s
 
 The current source-tree snapshot was checked for all available repositories. Licence files were fetched and inspected where present. The verified findings and exact commit snapshots are recorded in `CANDIDATE_REGISTER.md`. Important corrections to the initial triage:
 
-- TradingPatternScanner's checked licence is **CC BY-NC-SA 4.0**, not an unrestricted permissive licence. Its synthetic-data accuracy figures are not real-market validation.
+- TradingPatternScanner's inspected snapshot has no root LICENSE file and GitHub reports `NOASSERTION`; do not assume any reuse rights. Its synthetic-data accuracy figures are not real-market validation.
 - Smart Money Concepts has tests and a TypeScript package tree, but no root licence file was found in the inspected repository tree; do not copy or redistribute its code without permission.
 - SMC Zones Pine carries PolyForm Noncommercial 1.0.0.
 - Candidate #9 still returns GitHub 404 and remains unverified.
