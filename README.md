@@ -25,9 +25,11 @@ A research-first, multi-market pattern recognition and validation platform.
 
 ## Repository status
 
-The repository currently contains the foundation and validation contracts. The 16 research candidates are registered in [docs/CANDIDATE_REGISTER.md](docs/CANDIDATE_REGISTER.md). Candidate registration is not approval or integration.
+The repository contains the shared foundation, a native two-candle bullish/bearish engulfing detector, and a causal historical detector replay harness. The detector emits pattern evidence only; it does not create trade entries or claim profitability.
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The 16 external research candidates remain registered for investigation in [docs/CANDIDATE_REGISTER.md](docs/CANDIDATE_REGISTER.md). Candidate registration is not approval or integration. The native detector is independently implemented and does not copy third-party code.
+
+See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/HISTORICAL_REPLAY_PROTOCOL.md](docs/HISTORICAL_REPLAY_PROTOCOL.md).
 
 ## Development
 
