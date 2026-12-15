@@ -101,6 +101,14 @@ def scan_patterns(
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Could not read the authenticated SILENT CORE archive.") from exc
 
+    source_pairs = {(item.provider, item.feed) for item in archived}
+    if len(source_pairs) > 1:
+        return {
+            "status": "WAIT_DATA", "symbol": symbol, "timeframe": timeframe,
+            "candle_count": len(archived), "patterns": [], "market_structure": None,
+            "reasons": ["The selected archive series mixes provider/feed sources. No cross-source pattern scan was run."],
+        }
+
     candles = tuple(item.candle for item in archived)
     if not candles:
         return {
@@ -120,6 +128,7 @@ def scan_patterns(
             "name": evidence.pattern_name,
             "direction": "BULLISH" if evidence.pattern_name.startswith("Bullish") else "BEARISH",
             "status": evidence.status.value,
+            "formed_at": previous.opened_at.isoformat(),
             "confirmed_at": evidence.observed_at.isoformat(),
             "lower": min(previous.open, previous.close, current.open, current.close),
             "upper": max(previous.open, previous.close, current.open, current.close),
@@ -191,12 +200,10 @@ def scan_patterns(
     latest = archived[-1]
     age_seconds = max(0.0, (datetime.now(UTC) - latest.observed_at).total_seconds())
     stale_after = timeframe_seconds(timeframe) * 3
-    source_pairs = sorted({(item.provider, item.feed) for item in archived})
     return {
         "status": "STALE_DATA" if age_seconds > stale_after else "ANALYZED",
         "symbol": symbol,
         "timeframe": timeframe,
-        "user_id": user["id"],
         "candle_count": len(candles),
         "provider": latest.provider,
         "feed": latest.feed,
@@ -204,7 +211,7 @@ def scan_patterns(
         "last_observed_at": latest.observed_at.isoformat(),
         "age_seconds": round(age_seconds, 2),
         "stale_after_seconds": stale_after,
-        "mixed_sources": len(source_pairs) > 1,
+        "mixed_sources": False,
         "patterns": patterns,
         "market_structure": {
             "regime": structure.regime,
