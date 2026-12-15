@@ -52,3 +52,49 @@ def test_detects_bat_pattern_family():
     assert len(patterns) == 1
     assert patterns[0].name == "BAT"
     assert patterns[0].direction == "BULLISH"
+
+
+def _swings(prices):
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    kinds = ["LOW", "HIGH", "LOW", "HIGH", "LOW"]
+    return [
+        SwingPoint(kind, price, start + timedelta(hours=i),
+                   start + timedelta(hours=i + 1), i)
+        for i, (kind, price) in enumerate(zip(kinds, prices, strict=True))
+    ]
+
+
+def test_detects_shark_using_its_own_four_ratio_template():
+    from silent_pattern_ai.harmonics import detect_harmonic_patterns
+
+    swings = _swings([100, 200, 150, 206.5, 87])
+    patterns = detect_harmonic_patterns(
+        swings, as_of=swings[-1].confirmed_at, patterns=("SHARK",), tolerance=0.02
+    )
+    assert len(patterns) == 1
+    assert patterns[0].name == "SHARK"
+    assert patterns[0].ratio_names == ("AB_XA", "BC_AB", "CD_BC", "AD_XA")
+    assert patterns[0].direction == "BULLISH"
+
+
+def test_detects_cypher_using_cd_to_xc_not_crab_or_gartley_ratios():
+    from silent_pattern_ai.harmonics import detect_harmonic_patterns
+
+    swings = _swings([100, 200, 130, 221, 125.894])
+    patterns = detect_harmonic_patterns(
+        swings, as_of=swings[-1].confirmed_at, patterns=("CYPHER",), tolerance=0.002
+    )
+    assert len(patterns) == 1
+    assert patterns[0].name == "CYPHER"
+    assert patterns[0].ratio_names == ("AB_XA", "BC_AB", "CD_XC")
+    assert patterns[0].ratios[-1] == pytest.approx(0.786, abs=0.002)
+
+
+def test_shark_and_cypher_reject_unconfirmed_future_pivots():
+    from silent_pattern_ai.harmonics import detect_harmonic_patterns
+
+    swings = _swings([100, 200, 150, 206.5, 87])
+    with pytest.raises(ValueError, match="future"):
+        detect_harmonic_patterns(
+            swings, as_of=swings[-1].opened_at, patterns=("SHARK",)
+        )
