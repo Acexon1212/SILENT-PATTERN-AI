@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime
+
+from silent_pattern_ai.models import Candle
+from silent_pattern_ai.supabase_archive import ArchivedCandle
+from silent_pattern_ai.supabase_realtime import SupabaseRealtimeArchiveWatcher
+
+
+def archived(minute: int) -> ArchivedCandle:
+    opened = datetime(2026, 12, 15, 20, minute, tzinfo=UTC)
+    closed = datetime(2026, 12, 15, 20, minute + 5, tzinfo=UTC)
+    candle = Candle(
+        symbol="BTCUSD",
+        timeframe="5m",
+        opened_at=opened,
+        closed_at=closed,
+        open=100,
+        high=105,
+        low=99,
+        close=103,
+        volume=None,
+        tick_volume=12,
+        volume_source="TICK_COUNT",
+    )
+    return ArchivedCandle(
+        candle=candle,
+        provider="BiQuote",
+        feed="BiQuote",
+        observed_at=closed,
+        close_evidence="PROVIDER_ISOPEN_FALSE",
+        idempotency_key=f"BiQuote|BTCUSD|5m|{opened.isoformat()}",
+    )
+
+
+class FakeReader:
+    def __init__(self):
+        self.calls = []
+
+    def fetch_closed_candles(self, symbol, timeframe, *, limit=500, after=None):
+        self.calls.append((symbol, timeframe, limit, after))
+        if after is None:
+            return [archived(0)]
+        if after == archived(0).candle.opened_at:
+            return [archived(5)]
+        return []
+
+
+class FakeChannel:
+    def __init__(self, topic, config):
+        self.topic = topic
+        self.config = config
+        self.callback = None
+        self.event_name = None
+        self.unsubscribed = False
+
+    def on_broadcast(self, event, callback):
+        self.event_name = event
+        self.callback = callback
+        return self
+
+    async def subscribe(self):
+        return self
+
+    async def unsubscribe(self):
+        self.unsubscribed = True
+
+
+class FakeRealtime:
+    def __init__(self):
+        self.tokens = []
+
+    def set_auth(self, token):
+        self.tokens.append(token)
+
+
+class FakeClient:
+    def __init__(self, channel):
+        self.realtime = FakeRealtime()
+        self._channel = channel
+        self.closed = False
+
+    def channel(self, topic, config):
+        self._channel.topic = topic
+        self._channel.config = config
+        return self._channel
+
+    async def aclose(self):
+        self.closed = True
+
+
+def test_private_realtime_hint_triggers_incremental_archive_recovery():
+    async def scenario():
+        stop = asyncio.Event()
+        reader = FakeReader()
+        channel = FakeChannel("", {})
+        client = FakeClient(channel)
+        delivered = []
+
+        async def token_provider():
+            return "fresh-user-jwt"
+
+        def handler(batch):
+            delivered.append(batch)
+            if len(delivered) == 1:
+                asyncio.get_running_loop().call_soon(channel.callback, {"payload": {}})
+            else:
+                stop.set()
+
+        async def client_factory(_url, _key):
+            return client
+
+        watcher = SupabaseRealtimeArchiveWatcher(
+            project_url="https://example.supabase.co",
+            publishable_key="sb_publishable_test",
+            user_id="verified-user-id",
+            token_provider=token_provider,
+            reader_factory=lambda _token: reader,
+            client_factory=client_factory,
+        )
+        await watcher.watch("BTCUSD", "5m", handler, stop, poll_interval=5)
+
+        assert channel.topic == "user:verified-user-id:market-candles"
+        assert channel.config == {"config": {"private": True}}
+        assert channel.event_name == "candles_archived"
+        assert channel.unsubscribed is True
+        assert client.closed is True
+        assert client.realtime.tokens == ["fresh-user-jwt", "fresh-user-jwt"]
+        assert len(delivered) == 2
+        assert delivered[0][0].candle.opened_at == archived(0).candle.opened_at
+        assert delivered[1][0].candle.opened_at == archived(5).candle.opened_at
+        assert reader.calls[0][2:] == (500, None)
+        assert reader.calls[1][2:] == (1000, archived(0).candle.opened_at)
+
+    asyncio.run(scenario())
+
+
+def test_requires_verified_user_id_and_valid_poll_interval():
+    async def token_provider():
+        return "token"
+
+    reader = FakeReader()
+    try:
+        SupabaseRealtimeArchiveWatcher(
+            project_url="https://example.supabase.co",
+            publishable_key="key",
+            user_id="",
+            token_provider=token_provider,
+            reader_factory=lambda _token: reader,
+        )
+    except ValueError as exc:
+        assert "verified authenticated user ID" in str(exc)
+    else:
+        raise AssertionError("Expected empty user ID to be rejected")
