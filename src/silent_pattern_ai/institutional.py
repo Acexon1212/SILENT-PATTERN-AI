@@ -165,9 +165,12 @@ def detect_order_blocks(
         first_mitigated: datetime | None = None
         invalidated: datetime | None = None
         for later in candles[index + 1:]:
-            if later.low <= source.high and later.high >= source.low:
-                if first_mitigated is None:
-                    first_mitigated = later.closed_at
+            if (
+                first_mitigated is None
+                and later.low <= source.high
+                and later.high >= source.low
+            ):
+                first_mitigated = later.closed_at
             if direction == "BULLISH" and later.close < source.low:
                 invalidated = later.closed_at
                 break
