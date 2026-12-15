@@ -298,11 +298,40 @@ function median(values) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+function researchEventAt(rows, index, detector) {
+  const current = rows[index];
+  const previous = rows[index - 1];
+  const prior = rows.slice(Math.max(0, index - 10), index);
+  const high = Number(current.high), low = Number(current.low);
+  if (detector === "ENGULFING") {
+    const bullish = Number(current.close) > Number(current.open) &&
+      Number(current.open) <= Number(previous.close) && Number(current.close) >= Number(previous.open);
+    const bearish = Number(current.close) < Number(current.open) &&
+      Number(current.open) >= Number(previous.close) && Number(current.close) <= Number(previous.open);
+    return bullish ? 1 : bearish ? -1 : 0;
+  }
+  if (detector === "FVG" && index >= 2) {
+    const twoBack = rows[index - 2];
+    if (Number(current.low) > Number(twoBack.high)) return 1;
+    if (Number(current.high) < Number(twoBack.low)) return -1;
+    return 0;
+  }
+  if (detector === "STRUCTURE_BREAK" && prior.length >= 10) {
+    const priorHigh = Math.max(...prior.map(row => Number(row.high)));
+    const priorLow = Math.min(...prior.map(row => Number(row.low)));
+    if (Number(current.close) > priorHigh) return 1;
+    if (Number(current.close) < priorLow) return -1;
+  }
+  return 0;
+}
+
 async function runResearchEventStudy() {
   const symbol = byId("research-instrument")?.value;
   const timeframe = byId("research-timeframe")?.value;
+  const detector = byId("research-detector")?.value || "ENGULFING";
   const horizon = Number(byId("research-horizon")?.value || 10);
   if (!currentUserId || !symbol || !timeframe) throw new Error("Connect CORE and choose an archived market/timeframe.");
+  if (!["ENGULFING", "FVG", "STRUCTURE_BREAK"].includes(detector)) throw new Error("Unsupported detector family.");
   setText("research-note", "Loading provider-confirmed closed candles…");
   const { data, error } = await supabase.from("market_candles")
     .select("symbol,timeframe,opened_at,closed_at,open,high,low,close,close_evidence")
@@ -312,15 +341,11 @@ async function runResearchEventStudy() {
   if (error) throw error;
   const rows = (data || []).filter(row => [row.open,row.high,row.low,row.close].every(v => safeNumber(v) !== null));
   const events = [];
-  for (let i = 1; i < rows.length - horizon; i++) {
-    const prev = rows[i - 1], cur = rows[i];
-    const bullish = Number(cur.close) > Number(cur.open) &&
-      Number(cur.open) <= Number(prev.close) && Number(cur.close) >= Number(prev.open);
-    const bearish = Number(cur.close) < Number(cur.open) &&
-      Number(cur.open) >= Number(prev.close) && Number(cur.close) <= Number(prev.open);
-    if (!bullish && !bearish) continue;
-    const direction = bullish ? 1 : -1;
-    const entry = Number(cur.close);
+  const warmup = detector === "STRUCTURE_BREAK" ? 10 : detector === "FVG" ? 2 : 1;
+  for (let i = warmup; i < rows.length - horizon; i++) {
+    const direction = researchEventAt(rows, i, detector);
+    if (!direction) continue;
+    const entry = Number(rows[i].close);
     const future = rows.slice(i + 1, i + 1 + horizon);
     const favourable = future.map(bar => direction > 0
       ? (Number(bar.high) - entry) / entry * 100
@@ -328,7 +353,7 @@ async function runResearchEventStudy() {
     const adverse = future.map(bar => direction > 0
       ? (entry - Number(bar.low)) / entry * 100
       : (Number(bar.high) - entry) / entry * 100);
-    events.push({ direction, mfe: Math.max(0, ...favourable), mae: Math.max(0, ...adverse), at: cur.closed_at });
+    events.push({ direction, mfe: Math.max(0, ...favourable), mae: Math.max(0, ...adverse), at: rows[i].closed_at });
   }
   researchRows = events;
   const bullishEvents = events.filter(event => event.direction > 0);
@@ -348,13 +373,15 @@ async function runResearchEventStudy() {
   if (values[0]) values[0].textContent = events.length + " events";
   if (values[1]) values[1].textContent = "Bull " + fmt(upMfe) + " / Bear " + fmt(downMfe);
   if (values[2]) values[2].textContent = "Bull " + fmt(upMae) + " / Bear " + fmt(downMae);
+  const sortedMfe = events.map(event => event.mfe).sort((a,b)=>a-b);
   if (values[3]) values[3].textContent = "10th–90th percentile MFE " +
-    fmt(events.length ? [...events.map(event => event.mfe)].sort((a,b)=>a-b)[Math.floor((events.length-1)*.1)] : null) +
-    " to " + fmt(events.length ? [...events.map(event => event.mfe)].sort((a,b)=>a-b)[Math.floor((events.length-1)*.9)] : null);
+    fmt(sortedMfe.length ? sortedMfe[Math.floor((sortedMfe.length-1)*.1)] : null) +
+    " to " + fmt(sortedMfe.length ? sortedMfe[Math.floor((sortedMfe.length-1)*.9)] : null);
   if (values[4]) values[4].textContent = rows.length + " closed bars · " + (rows[0] ? formatTime(rows[0].closed_at) : "no data") +
     " → " + (rows.at(-1) ? formatTime(rows.at(-1).closed_at) : "no data");
-  setText("research-note", "Engulfing event study complete: " + events.length +
-    " events, " + horizon + "-candle forward window. Descriptive event study only; no trade entries, fees, slippage or strategy profitability tested.");
+  const detectorLabel = { ENGULFING: "Engulfing", FVG: "Fair value gap", STRUCTURE_BREAK: "10-bar structure break" }[detector];
+  setText("research-note", detectorLabel + " event study complete: " + events.length +
+    " events, " + horizon + "-candle forward window. MFE/MAE are measured after the signal candle closes. Descriptive event study only; no entries, fees, slippage or strategy profitability tested.");
 }
 
 function renderCandles(rows, symbol, timeframe, patternRows = latestPatterns) {
