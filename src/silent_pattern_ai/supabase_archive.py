@@ -158,6 +158,7 @@ class SupabaseArchiveReader:
         timeframe: str,
         *,
         limit: int = 500,
+        after: datetime | None = None,
     ) -> list[ArchivedCandle]:
         normalized_symbol = symbol.strip().upper()
         normalized_timeframe = timeframe.strip().lower()
@@ -167,9 +168,10 @@ class SupabaseArchiveReader:
             raise ValueError("timeframe is not supported by the SILENT CORE archive.")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("limit must be an integer from 1 to 1000.")
+        if after is not None and (after.tzinfo is None or after.utcoffset() is None):
+            raise ValueError("after must be timezone-aware.")
 
-        query = urlencode(
-            {
+        filters = {
                 "select": (
                     "idempotency_key,provider,feed,symbol,timeframe,opened_at,closed_at,"
                     "observed_at,open,high,low,close,volume,tick_volume,volume_source,close_evidence"
@@ -177,10 +179,12 @@ class SupabaseArchiveReader:
                 "symbol": f"eq.{normalized_symbol}",
                 "timeframe": f"eq.{normalized_timeframe}",
                 "close_evidence": "eq.PROVIDER_ISOPEN_FALSE",
-                "order": "opened_at.desc",
+                "order": "opened_at.asc" if after is not None else "opened_at.desc",
                 "limit": str(limit),
-            }
-        )
+        }
+        if after is not None:
+            filters["opened_at"] = f"gt.{after.isoformat()}"
+        query = urlencode(filters)
         request = Request(
             f"{self.project_url}/rest/v1/market_candles?{query}",
             headers={
