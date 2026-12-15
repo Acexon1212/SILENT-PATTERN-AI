@@ -44,6 +44,7 @@ class ScanRequest(BaseModel):
     timeframe: str = Field(min_length=2, max_length=8)
     limit: int = Field(default=500, ge=20, le=1000)
     trading_style: str = Field(default="CLASSIC_INTRADAY", min_length=3, max_length=32)
+    as_of: datetime | None = None
 
 
 def authenticated_user(token: str) -> dict:
@@ -116,6 +117,14 @@ def scan_patterns(
             archive_errors[frame] = str(exc)
         except SupabaseArchiveError:
             archive_errors[frame] = "Could not read this timeframe from the authenticated CORE archive."
+    if payload.as_of is not None:
+        cutoff = payload.as_of
+        if cutoff.tzinfo is None:
+            cutoff = cutoff.replace(tzinfo=UTC)
+        archives = {
+            frame: [row for row in rows if row.candle.closed_at <= cutoff]
+            for frame, rows in archives.items()
+        }
     archived = archives.get(timeframe, [])
     if not archived:
         return {
