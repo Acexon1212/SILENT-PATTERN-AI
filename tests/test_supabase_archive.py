@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -13,9 +14,9 @@ from silent_pattern_ai.supabase_archive import (
 
 def row(opened_at: str, *, volume=None, tick_volume=12, volume_source="TICK_COUNT"):
     opened = opened_at
-    minute = int(opened_at[-3:-1]) if opened_at.endswith("Z") else 0
-    closed = opened.replace(":00Z", ":05Z")
-    observed = closed.replace(":05Z", ":06Z")
+    opened_dt = datetime.fromisoformat(opened_at.replace("Z", "+00:00"))
+    closed = (opened_dt + timedelta(minutes=5)).isoformat().replace("+00:00", "Z")
+    observed = (opened_dt + timedelta(minutes=6)).isoformat().replace("+00:00", "Z")
     return {
         "idempotency_key": f"BiQuote|BTCUSD|5m|{opened}",
         "provider": "BiQuote",
