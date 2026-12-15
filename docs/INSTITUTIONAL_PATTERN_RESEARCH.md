@@ -45,3 +45,27 @@ Only the Gartley family is implemented in this slice. Bat, Butterfly, Crab, Shar
 The harmonic engine now supports Gartley, Bat, Butterfly and Crab ratio templates through one shared detector. Each family has explicit AB/XA, BC/AB, CD/BC and AD/XA ranges; the tolerance widens each boundary. The original Gartley-only function remains as a compatibility wrapper. Patterns are only emitted from five alternating pivots whose confirmation timestamps are no later than `as_of`.
 
 Shark and Cypher are not implemented. The current implementation is a completed-pivot geometric classifier; it does not project a future D point, estimate a probability, or prove that a pattern will reverse.
+
+
+## Additional harmonic families — Shark and Cypher
+
+The shared confirmed-pivot detector now includes Shark and Cypher:
+- Shark: AB/XA 0.500–0.886; BC/AB 1.130–1.618; CD/BC 1.618–2.240; AD/XA 0.886–1.130.
+- Cypher: AB/XA 0.382–0.786; BC/AB 1.272–1.414; CD/XC 0.786.
+
+Each family declares its own measured ratio names. Cypher deliberately uses CD/XC rather than reusing the Gartley/Crab CD/BC ratio set. No projected D point is generated. Both bullish and bearish patterns require five alternating pivots and every pivot must be confirmed by `as_of`.
+
+The public MIT HarmonicPatterns repository was used as a research cross-check, not copied as runtime code. Its Shark/Cypher implementations expose several prediction modes and ratio variants; this project intentionally implements only completed, confirmed XABCD geometry and records the exact ratios above. These templates need broader market-sample validation before any effectiveness claim.
+
+## Volume and activity evidence
+
+The shared Candle model now permits missing provider volume, carries tick volume separately, and retains a volume-source label. Missing provider volume is `None`, never fabricated as zero.
+
+`detect_relative_volume` in `volume.py` computes non-directional relative activity using an explicitly selected measurement:
+- `measure="volume"` compares only provider-reported volume values.
+- `measure="tick_volume"` compares only tick counts.
+- The two series are never mixed.
+- Missing values return UNAVAILABLE; a zero historical baseline returns ZERO_BASELINE rather than infinity.
+- ELEVATED means the current closed bar is at least the configured multiple of the preceding lookback average. It does not indicate buy/sell direction and is not proof of institutional orders.
+
+The SILENT CORE BiQuote adapter now preserves provider `volume`, `tickVolume`, and explicit candle finality when those fields are present. This mapping and cache behavior have controlled automated tests. Live provider/device verification and the authenticated durable bridge remain outstanding, so live volume confirmation must stay unavailable until actual instrument payloads are checked.
