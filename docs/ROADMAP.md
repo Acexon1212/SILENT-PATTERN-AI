@@ -10,13 +10,13 @@
 | 6 | Native engulfing detector and optional TA-Lib adapter | IMPLEMENTED — verify latest CI and runtime parity |
 | 7 | Chronological detector replay | IMPLEMENTED — genuine-market dataset replay pending |
 | 8 | Inspect SILENT CORE live-feed/API and define read-only integration | RESEARCH COMPLETE — bridge implementation pending |
-| 9 | Normalize SILENT CORE candle events and persist traceable candle history | IN PROGRESS — explicit closed-bar archive, owner-scoped Supabase table/RLS and Python REST reader implemented; Auth/Realtime settings and live consumer recovery pending |
+| 9 | Normalize SILENT CORE candle events and persist traceable candle history | SOFTWARE FOUNDATION IMPLEMENTED — owner-scoped archive/RLS, Python REST reader, private Realtime consumer and cursor recovery; dashboard settings and live account acceptance pending |
 | 10 | Strategy backtesting engine contract and execution semantics | PENDING — after data contract |
 | 11 | Minimal event-driven backtesting vertical slice | PENDING |
 | 12 | Cost-aware accounting, portfolio and risk metrics | PENDING |
 | 13 | Walk-forward, out-of-sample and robustness diagnostics | PENDING |
 | 14 | Remaining detector families: classical, harmonic, SMC/ICT | IMPLEMENTED — Shark/Cypher added; broader market validation remains in checkpoint 17 |
-| 15 | Unified evidence, confluence, ranking and level proposals | IN PROGRESS — MTF structure-alignment foundation added; unified ranking and level proposals pending |
+| 15 | Unified evidence, confluence, ranking and level proposals | IN PROGRESS — MTF alignment and causal live-scanner orchestration foundation added; validated ranking and level proposals pending |
 | 16 | Research application interface and reports | PENDING |
 | 17 | Genuine-market detector and strategy evaluation | PENDING — traceable SILENT CORE data required |
 | 18 | Full regression, security, licence and documentation review | PENDING |
@@ -289,3 +289,29 @@ Still required before calling checkpoint 9 live-verified:
 - Run a real authenticated browser sign-in, archive a BiQuote closed candle, and verify it is readable only by that user.
 - Run the Python watcher with a current user JWT, observe a private Broadcast, disconnect/reconnect it, and confirm the REST cursor catches up without duplicates or gaps.
 - Validate live provider close flags, volume provenance, cadence and retention. No claim of complete historical coverage or predictive performance is made.
+
+
+## Live scanner orchestration — confirmed-candle vertical slice (CI verified)
+
+Added `src/silent_pattern_ai/live_scanner.py` and `tests/test_live_scanner.py`.
+
+- The scanner consumes the snapshot-aware `ArchiveDelivery` contract from the private Realtime watcher.
+- `INITIAL_SNAPSHOT` only seeds bounded per-symbol/timeframe context. Detectors are not run on the warm-start history, so old historical patterns cannot be misrepresented as fresh live signals.
+- `INCREMENTAL` deliveries run registered detectors chronologically against immutable contexts containing only candles closed by the current candle close.
+- Empty initial archives are explicitly represented; the first subsequently archived candle is delivered as incremental rather than being misclassified as warm-start history.
+- Enforces explicit provider close evidence, timezone-aware timestamps, observation-after-close, valid OHLC, optional volume integrity, chronological non-overlap and provider/feed consistency.
+- Deduplicates repeated idempotency keys and identical repeated bars; rejects conflicting same-time bars and out-of-order updates.
+- A provider/feed change resets the series rather than mixing data sources.
+- Detector failures are isolated and surfaced as PARTIAL results; malformed detector evidence is rejected. Newly emitted evidence is deduplicated by detector/version/pattern/confirmation timestamp.
+- No score, probability, profitability claim, entry/SL/TP, strategy backtest or broker execution is introduced. Ranking remains deferred until independently validated rules exist.
+
+GitHub Actions run #239 passed: **151 tests passed**, Ruff **All checks passed**, and the pinned optional Supabase Python SDK installed successfully. These tests validate controlled software mechanics only; they do not establish live BiQuote behaviour or detector effectiveness on genuine market data.
+
+See `docs/LIVE_SCANNER.md` and `docs/SUPABASE_REALTIME_WATCHER.md`.
+
+### Remaining live acceptance gates
+
+- Set Auth Site URL/redirect allowlist and disable Realtime **Allow public access** in Supabase dashboard.
+- Complete a real account sign-in and confirm a closed BiQuote candle is inserted into the authenticated user's archive.
+- Run the Python watcher against that same verified user session and confirm private Broadcast delivery, token refresh, reconnect and cursor catch-up with real messages.
+- Validate live close flags, provider volume semantics, feed cadence and archive coverage before describing the scanner as live-verified.
