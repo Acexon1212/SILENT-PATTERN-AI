@@ -1,0 +1,155 @@
+"""Causal multi-timeframe structure alignment; never a trade signal."""
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+
+from .market_structure import analyze_market_structure
+from .models import Candle
+
+DEFAULT_TIMEFRAMES = ("1d", "4h", "1h", "15m", "5m")
+
+
+@dataclass(frozen=True, slots=True)
+class TimeframeEvidence:
+    timeframe: str
+    status: str
+    bias: str
+    latest_closed_at: datetime | None
+    candle_count: int
+    structure_regime: str | None
+    last_break_direction: str | None
+    limitations: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class MultiTimeframeAnalysis:
+    symbol: str
+    as_of: datetime
+    timeframes: tuple[TimeframeEvidence, ...]
+    higher_timeframe_bias: str
+    overall_bias: str
+    alignment_count: int
+    required_count: int
+    status: str
+    limitations: tuple[str, ...]
+
+
+def analyze_multi_timeframe(
+    candles_by_timeframe: Mapping[str, Sequence[Candle]],
+    *,
+    as_of: datetime,
+    required_timeframes: tuple[str, ...] = DEFAULT_TIMEFRAMES,
+    minimum_bars: int = 5,
+    left_bars: int = 2,
+    right_bars: int = 2,
+) -> MultiTimeframeAnalysis:
+    """Compare closed-bar structure across D1/4H/1H/15M/5M by default.
+
+    The caller supplies each timeframe independently. Each series is analyzed
+    only through candles closed by as_of. Missing or short series remain
+    unavailable; neutral or conflicting evidence never becomes forced alignment.
+    This function does not create entries, stops, targets, or trade signals.
+    """
+    if as_of.tzinfo is None or as_of.utcoffset() is None:
+        raise ValueError("as_of must be timezone-aware")
+    if not required_timeframes or minimum_bars < 3:
+        raise ValueError("required timeframes must be non-empty and minimum_bars at least 3")
+    normalized_required = tuple(item.strip().lower() for item in required_timeframes)
+    if any(not item for item in normalized_required) or len(set(normalized_required)) != len(normalized_required):
+        raise ValueError("required timeframes must be unique and non-empty")
+
+    normalized_data: dict[str, Sequence[Candle]] = {}
+    for key, series in candles_by_timeframe.items():
+        normalized = key.strip().lower()
+        if not normalized:
+            raise ValueError("timeframe keys must be non-empty")
+        if normalized in normalized_data:
+            raise ValueError("duplicate timeframe keys after normalization")
+        normalized_data[normalized] = series
+
+    available_symbols = {
+        candle.symbol
+        for timeframe in normalized_required
+        for candle in normalized_data.get(timeframe, ())
+    }
+    if len(available_symbols) > 1:
+        raise ValueError("all timeframes must belong to the same symbol")
+    if not available_symbols:
+        raise ValueError("at least one required timeframe must contain candles")
+    symbol = next(iter(available_symbols))
+
+    evidence: list[TimeframeEvidence] = []
+    for timeframe in normalized_required:
+        candles = normalized_data.get(timeframe)
+        if not candles:
+            evidence.append(TimeframeEvidence(
+                timeframe, "MISSING", "UNAVAILABLE", None, 0, None, None,
+                ("No candle history supplied for this timeframe.",),
+            ))
+            continue
+        if any(candle.timeframe.strip().lower() != timeframe for candle in candles):
+            raise ValueError("candle timeframe does not match its series key")
+        if any(candle.symbol != symbol for candle in candles):
+            raise ValueError("all timeframes must belong to the same symbol")
+        latest = candles[-1].closed_at
+        if len(candles) < minimum_bars:
+            # Still validate timestamps, ordering and as_of using the common analyzer
+            # only when enough bars exist; short history is explicitly unavailable.
+            if any(candle.closed_at > as_of for candle in candles):
+                raise ValueError("forming or future candle supplied")
+            evidence.append(TimeframeEvidence(
+                timeframe, "INSUFFICIENT_HISTORY", "UNAVAILABLE", latest,
+                len(candles), None, None,
+                (f"Requires at least {minimum_bars} closed candles.",),
+            ))
+            continue
+        result = analyze_market_structure(
+            candles, as_of=as_of, left_bars=left_bars, right_bars=right_bars
+        )
+        bias = result.regime if result.regime in ("BULLISH", "BEARISH") else "NEUTRAL"
+        last_break = result.breaks[-1].direction if result.breaks else None
+        evidence.append(TimeframeEvidence(
+            timeframe, "READY", bias, latest, len(candles), result.regime,
+            last_break, result.limitations,
+        ))
+
+    by_timeframe = {item.timeframe: item for item in evidence}
+    higher = [by_timeframe[key] for key in ("1d", "4h", "1h") if key in by_timeframe]
+    if len(higher) < 3 or any(item.status != "READY" for item in higher):
+        higher_bias = "UNAVAILABLE"
+    else:
+        higher_directions = {item.bias for item in higher}
+        higher_bias = next(iter(higher_directions)) if len(higher_directions) == 1 else "MIXED"
+
+    if any(item.status != "READY" for item in evidence):
+        overall = "UNAVAILABLE"
+        alignment = 0
+        status = "WAIT"
+    else:
+        directions = {item.bias for item in evidence}
+        if directions == {"BULLISH"} or directions == {"BEARISH"}:
+            overall = next(iter(directions))
+            alignment = len(evidence)
+            status = "ALIGNED"
+        elif directions == {"NEUTRAL"}:
+            overall = "NEUTRAL"
+            alignment = 0
+            status = "WAIT"
+        else:
+            overall = "MIXED"
+            alignment = 0
+            status = "WAIT"
+
+    return MultiTimeframeAnalysis(
+        symbol, as_of, tuple(evidence), higher_bias, overall, alignment,
+        len(normalized_required), status,
+        (
+            "Only candles closed by as_of are considered.",
+            "Timeframe series are analyzed independently; no forming higher-timeframe candle is promoted.",
+            "NEUTRAL, MIXED, missing or short-history evidence produces WAIT.",
+            "Freshness calendars, session alignment and provider coverage are not inferred.",
+            "This is structural confluence evidence, not an entry or trade recommendation.",
+        ),
+    )
