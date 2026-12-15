@@ -66,3 +66,14 @@ Build an independent, strategy-agnostic research engine rather than importing a 
 ## Current disposition
 
 All 16 candidates remain in the register. This audit identifies capabilities worth implementing or researching; it does not approve wholesale code imports. The immediate engineering priority is to define the strategy engine contract and cost/fill semantics, then build a small tested vertical slice before adding advanced statistical modules.
+
+
+## Pivot-point repository audit
+
+The original 16-candidate audit does not identify a complete formula-based floor-trader pivot module. References to pivot highs/lows in pattern libraries refer to swing confirmation, not PP/R/S formula levels.
+
+New candidate #17, QuanTAlib, explicitly documents Classic, Fibonacci, Camarilla, Woodie, DeMark and extended traditional pivot families, with a Python package and Apache-2.0 licence. It is the best direct technical candidate to evaluate for this Python project, but not yet approved or integrated. See `docs/PIVOT_POINT_RESEARCH.md`.
+
+The mtdata-mcp repository documents a more complete read-only levels workflow: prior-completed-bar pivots, M15/H1/H4/D1 support/resistance, confluence and optional volume profile. It requires Windows + a running MT5 terminal and also contains live-order tools, so it is retained as a methodology reference only, not a runtime dependency. Bipins.Trading is another reference but uses C#/.NET.
+
+The proposed multi-timeframe structure is D1/4H bias, H1 trend and levels, 15M setup confirmation, 5M entry refinement, with 2M/1M optional only if SILENT CORE supplies reliable data. Entry, TP1, TP2 and SL are generated from confirmed structure and opposing pivot/SR zones; missing or conflicting evidence produces WAIT, not invented levels.
