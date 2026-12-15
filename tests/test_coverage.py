@@ -6,7 +6,7 @@ from silent_pattern_ai.coverage import CandleSource, assess_series_coverage
 from silent_pattern_ai.models import Candle
 
 
-def bars(start, count=4):
+def bars(start, count=3):
     return [
         Candle("BTCUSDT", "5m", start + timedelta(minutes=5 * i),
                start + timedelta(minutes=5 * (i + 1)), 10, 12, 9, 11)
@@ -34,7 +34,7 @@ def test_reports_provider_provenance_and_fresh_complete_series():
 
 def test_detects_missing_candle_gap():
     now = datetime(2026, 1, 1, 0, 20, tzinfo=UTC)
-    data = bars(now - timedelta(minutes=20))
+    data = bars(now - timedelta(minutes=20), count=4)
     report = assess([data[0], data[2], data[3]], now)
     assert report.gap_count == 1
     assert report.status == "INCOMPLETE"
