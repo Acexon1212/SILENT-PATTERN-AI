@@ -96,5 +96,5 @@ def test_shark_and_cypher_reject_unconfirmed_future_pivots():
     swings = _swings([100, 200, 150, 206.5, 87])
     with pytest.raises(ValueError, match="future"):
         detect_harmonic_patterns(
-            swings, as_of=swings[-1].opened_at, patterns=("SHARK",)
+            swings, as_of=swings[-1].pivot_opened_at, patterns=("SHARK",)
         )
