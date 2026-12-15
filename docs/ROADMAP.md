@@ -158,3 +158,9 @@ Added:
 - Independent tests and methodology documentation in `INSTITUTIONAL_ZONES_RESEARCH.md`.
 
 These remain descriptive research labels. Equal highs/lows do not prove resting orders exist, and the mitigation-block rule is not a universal SMC/ICT definition. Controlled fixtures are not real-market effectiveness evidence. Phase 6 remains IN PROGRESS pending CI and remaining Fibonacci/harmonic/volume detector work.
+
+
+### Phase 6 — third detector slice (CI verified)
+Added native Fibonacci retracement levels and a strict Gartley XABCD detector using confirmed alternating pivots. The Gartley detector exposes its four measured ratios and waits until all five pivots are confirmed. Other harmonic families and volume-based confirmation remain pending.
+
+GitHub Actions run #111 succeeded on commit `b13675618c03b996864a41a295cf37d35beae64b`: **99 tests passed** and **Ruff clean**. The tests use controlled fixtures; no genuine-market accuracy or profitability claim is made.
