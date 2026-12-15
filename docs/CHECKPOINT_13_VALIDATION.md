@@ -56,3 +56,11 @@ checkpoint.
   symmetric cross-validation, parameter-sensitivity surfaces and multi-strategy
   multiple-testing correction require a documented experiment protocol and
   independently audited inputs before being added.
+
+
+## CI verification
+
+GitHub Actions run #274 succeeded on commit
+`6ee386bbbf2478892c4e80409ece60d1c4aa7d70`: **186 tests passed** and Ruff
+reported **All checks passed**. The tests are controlled software fixtures only.
+No genuine historical strategy backtest or profitability experiment was run.
