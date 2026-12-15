@@ -6,3 +6,25 @@
 @media(max-width:380px){.module-grid{grid-template-columns:1fr}.module-card{min-height:150px}.metric-card>strong{font-size:21px}.toolbar{grid-template-columns:1fr}.toolbar .field.grow{grid-column:auto}.chart-legend{gap:9px;font-size:8px}}
 .status-tag.connected{color:#83e4b7;background:#143326;border:1px solid #286348}
 .auth-form{margin:13px 0 15px}.auth-form .field{margin:12px 0}.auth-form .field input{width:100%}.auth-signout{padding-top:10px}.form-note{overflow-wrap:anywhere}
+
+/* Evidence-responsive directional meter */
+.pattern-meter-panel{margin:14px 0 18px}
+.direction-meter{--meter-position:50%;padding:7px 2px 2px}
+.direction-meter-track{height:16px;position:relative;display:grid;grid-template-columns:repeat(5,1fr);border-radius:20px;overflow:visible;background:#182635}
+.meter-zone{height:8px;align-self:center}
+.meter-strong-sell{background:#a94f5d;border-radius:20px 0 0 20px}
+.meter-sell{background:#c77a62}
+.meter-neutral{background:#69798a}
+.meter-buy{background:#4b9e91}
+.meter-strong-buy{background:#45c58d;border-radius:0 20px 20px 0}
+.meter-needle{position:absolute;left:var(--meter-position);top:-5px;width:3px;height:27px;border-radius:3px;background:#f3fbff;box-shadow:0 0 9px #b8f8ff;transform:translateX(-50%);transition:left .9s cubic-bezier(.2,.8,.2,1)}
+.direction-meter:not(.meter-reading-wait) .meter-needle{animation:meter-shiver .42s ease-in-out infinite alternate}
+.direction-meter.meter-reading-wait .meter-needle{opacity:.45;animation:none}
+@keyframes meter-shiver{from{margin-left:-1.4px}to{margin-left:1.4px}}
+.direction-meter-labels{display:flex;justify-content:space-between;gap:4px;margin-top:13px;color:#8392a5;font:8px 'DM Mono',monospace}
+.direction-meter-state{display:grid;gap:6px;margin-top:14px}
+.direction-meter-state strong{font-size:12px;letter-spacing:.3px}
+.direction-meter-state span{font-size:10px;color:#93a4b6;line-height:1.55}
+.meter-reading-buy .direction-meter-state strong,.meter-reading-strong-buy .direction-meter-state strong{color:#70ddb0}
+.meter-reading-sell .direction-meter-state strong,.meter-reading-strong-sell .direction-meter-state strong{color:#f08a96}
+@media(prefers-reduced-motion:reduce){.meter-needle{animation:none!important;transition:none}}
