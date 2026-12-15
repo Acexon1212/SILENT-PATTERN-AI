@@ -37,3 +37,18 @@ For each family, persist the strategy definition/version, dataset hash/provider,
 symbol/timeframe/period, cost model, closed-trade count, in-sample and
 out-of-sample metrics, drawdown, and report ID. Register only reports that pass
 the gate above. No family is pre-approved by this change.
+
+
+## Live evidence meter
+
+The five-position meter is separate from strategy validation. Fresh closed-candle
+pattern detections can move it provisionally before a creator-validated strategy
+record is available. A pattern family contributes once (not once per repeated
+instance), and a verified creator backtest record can increase its weight.
+Confirmed swing-cluster support/resistance zones contribute when price is near
+them. Same-direction pattern/pivot confluence strengthens the reading; opposing
+evidence offsets it. Stale data or fewer than 20 closed candles forces WAIT.
+
+The meter's small needle shake is a visual response cue around the evidence score;
+the score itself changes only when the evidence payload changes. It is not random
+price simulation. The meter never creates an Entry, TP1, TP2 or SL by itself.
