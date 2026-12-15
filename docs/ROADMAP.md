@@ -3,13 +3,13 @@
 | Checkpoint | Deliverable | Status |
 |---|---|---|
 | 1 | Register the research candidates | COMPLETE — 17 retained |
-| 2 | Initial public-source and licence triage | INITIAL PASS — recheck before integration |
+| 2 | Public-source and licence triage | COMPLETE — current snapshots screened; recheck before any later integration |
 | 3 | Core package, shared models and repository documentation | COMPLETE |
-| 4 | Feature inventory across all 16 repositories | COMPLETE — see REPOSITORY_FEATURE_AUDIT.md |
+| 4 | Feature inventory across all 17 repositories | COMPLETE — see REPOSITORY_FEATURE_AUDIT.md |
 | 5 | Candle integrity, closed-bar and no-look-ahead test suite | FOUNDATION COMPLETE |
 | 6 | Native engulfing detector and optional TA-Lib adapter | IMPLEMENTED — verify latest CI and runtime parity |
 | 7 | Chronological detector replay | IMPLEMENTED — genuine-market dataset replay pending |
-| 8 | Inspect SILENT CORE live-feed/API and define read-only integration | NEXT — prerequisite |
+| 8 | Inspect SILENT CORE live-feed/API and define read-only integration | RESEARCH COMPLETE — bridge implementation pending |
 | 9 | Normalize SILENT CORE candle events and persist traceable candle history | PENDING |
 | 10 | Strategy backtesting engine contract and execution semantics | PENDING — after data contract |
 | 11 | Minimal event-driven backtesting vertical slice | PENDING |
@@ -57,7 +57,7 @@ A connected healthy Supabase project named `silent-core` was inspected read-only
 
 ## Pivot-point and trade-plan module (research added)
 
-The 16-candidate audit found no documented complete formula-based pivot-point implementation. Added candidate #17 QuanTAlib for technical evaluation (Python package, Apache-2.0, six documented pivot families). mtdata-mcp is a methodology reference only because it requires Windows/MT5 and contains live-order tools; Bipins.Trading is a C# secondary reference.
+The original 16-candidate audit found no documented complete formula-based pivot-point implementation. Added candidate #17 QuanTAlib for technical evaluation (Python package, Apache-2.0, six documented pivot families). mtdata-mcp is a methodology reference only because it requires Windows/MT5 and contains live-order tools; Bipins.Trading is a C# secondary reference.
 
 Before implementing this module, verify QuanTAlib's Python API and formula/period semantics. The planned analysis hierarchy is D1/4H bias, H1 trend/levels, 15M setup confirmation and 5M entry refinement; 2M/1M are optional only if the SILENT CORE feed supports them. A qualified plan must include Entry, TP1, TP2 and SL from actual structure and confluence, otherwise WAIT. See `docs/PIVOT_POINT_RESEARCH.md`.
 
