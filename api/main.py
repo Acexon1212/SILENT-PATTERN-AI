@@ -14,7 +14,7 @@ from silent_pattern_ai.detectors import EvaluationContext
 from silent_pattern_ai.harmonics import detect_harmonic_patterns
 from silent_pattern_ai.institutional import detect_fair_value_gaps, detect_order_blocks
 from silent_pattern_ai.market_structure import analyze_market_structure
-from silent_pattern_ai.pattern_signal import build_pattern_signal
+from silent_pattern_ai.pattern_signal import build_evidence_meter
 from silent_pattern_ai.supabase_archive import SupabaseArchiveReader
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -203,26 +203,58 @@ def scan_patterns(
     stale_after = timeframe_seconds(timeframe) * 3
     stale = age_seconds > stale_after
 
-    # No pattern family is pre-approved. Populate this registry only from
-    # reproducible strategy-level backtest reports that pass the documented gate.
+    # Creator validation records can be registered here when their provenance
+    # is available. Until then, detections move the meter provisionally only.
     validated_pattern_registry: dict[str, dict[str, object]] = {}
-    pattern_signal = build_pattern_signal(
-        patterns, validated_pattern_registry, stale=stale, candle_count=len(candles)
+
+    current_price = candles[-1].close
+    true_ranges = []
+    for index in range(max(1, len(candles) - 14), len(candles)):
+        bar = candles[index]
+        previous_close = candles[index - 1].close
+        true_ranges.append(max(
+            bar.high - bar.low,
+            abs(bar.high - previous_close),
+            abs(bar.low - previous_close),
+        ))
+    atr = sum(true_ranges) / len(true_ranges) if true_ranges else max(
+        candles[-1].high - candles[-1].low, current_price * 0.001
     )
-    # Unvalidated patterns remain visual research annotations only. Never
-    # attach Entry/TP1/TP2/SL until both the backtest and level-geometry gates pass.
+    proximity_radius = max(atr * 1.25, current_price * 0.001)
+    pivot_zones: list[dict[str, object]] = []
+    for zone in structure.zones:
+        midpoint = (zone.lower + zone.upper) / 2.0
+        distance = abs(current_price - midpoint)
+        if distance > proximity_radius:
+            continue
+        bias = "BULLISH" if zone.kind == "SUPPORT" else "BEARISH"
+        pivot_zones.append({
+            "kind": zone.kind,
+            "lower": zone.lower,
+            "upper": zone.upper,
+            "midpoint": midpoint,
+            "bias": bias,
+            "distance_fraction": distance / current_price,
+            "weight": 0.75 * max(0.15, 1.0 - distance / proximity_radius),
+        })
+
+    evidence_meter = build_evidence_meter(
+        patterns, pivot_zones, stale=stale, candle_count=len(candles),
+        validation_registry=validated_pattern_registry,
+    )
+    # Meter evidence is provisional. Trade plans remain withheld until
+    # confirmed structure and pivot geometry produce valid Entry/TP1/TP2/SL.
     for pattern in patterns:
         pattern["trade_plan"] = None
-        pattern["directional_evidence"] = False
+        pattern["directional_evidence"] = (
+            pattern.get("status") in {"CONFIRMED", "ACTIVE", "DEVELOPING"}
+            and pattern.get("direction") in {"BULLISH", "BEARISH"}
+        )
 
-    bullish_count = int(pattern_signal["bullish_count"])
-    bearish_count = int(pattern_signal["bearish_count"])
-    meter_position = (
-        "WAIT / UNASSESSED"
-        if pattern_signal["position"] == "WAIT"
-        else str(pattern_signal["position"])
-    )
-    meter_reason = str(pattern_signal["reason"])
+    bullish_count = int(evidence_meter["bullish_count"])
+    bearish_count = int(evidence_meter["bearish_count"])
+    meter_position = str(evidence_meter["position"])
+    meter_reason = str(evidence_meter["reason"])
 
     return {
         "status": "STALE_DATA" if stale else "ANALYZED",
@@ -236,7 +268,7 @@ def scan_patterns(
         "age_seconds": round(age_seconds, 2),
         "stale_after_seconds": stale_after,
         "mixed_sources": False,
-        "directional_meter": {"position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},
+        "directional_meter": {**evidence_meter, "position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},\n        "pivot_zones": pivot_zones,
         "pattern_signal": pattern_signal,
         "patterns": patterns,
         "market_structure": {
