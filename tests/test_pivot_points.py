@@ -217,7 +217,7 @@ def test_non_symmetric_classic_and_woodie_fixtures() -> None:
     assert woodie.s1 == pytest.approx(90)
     assert woodie.r2 == pytest.approx(145)
     assert woodie.s2 == pytest.approx(65)
-    assert woodie.r3 == pytest.approx(160)
+    assert woodie.r3 == pytest.approx(170)
     assert woodie.s3 == pytest.approx(50)
 
 
