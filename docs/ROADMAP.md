@@ -21,9 +21,100 @@
 | 17 | Genuine-market detector and strategy evaluation | PENDING — traceable SILENT CORE data required |
 | 18 | Full regression, security, licence and documentation review | PENDING |
 
-## Development history
+## Current detector work
 
-Existing architecture, replay, candidate research, SILENT CORE integration research, pivot engine, and backtesting roadmap details are retained in the sections below.
+The native two-candle body-engulfing recognizer remains the baseline. An optional TA-Lib `CDLENGULFING` adapter has also been added as a separate implementation. The adapter must pass its optional-dependency tests and parity checks before it is considered verified.
+
+## Detector replay
+
+The chronological replay harness exposes only candle prefixes available at each decision time. It is a detector-causality tool, not a trading simulation. Controlled unit tests do not establish real-market detection quality. Genuine market OHLCV replay remains pending.
+
+## Newly authorised strategy research
+
+Strategy profitability backtesting is now part of the project roadmap. It will be implemented as a separate, strategy-agnostic research subsystem, not mixed into detector replay.
+
+The first backtesting milestone is the contract and semantics:
+- point-in-time data access;
+- strategy signal timing;
+- next-bar execution and fill assumptions;
+- order, portfolio, cash and position lifecycle;
+- fees, spread and slippage;
+- reproducible experiment metadata.
+
+Then implement a minimal event-driven engine with tests. Walk-forward, untouched out-of-sample, bootstrap/permutation, Monte Carlo and overfitting diagnostics follow in later checkpoints.
+
+No live broker connection or live order execution is included. Historical backtest results must be labelled simulated and conditional, and negative results must be retained.
+
+
+## Bridge inspection update
+
+Latest SILENT-PATTERN-AI verification: GitHub Actions run #40 completed successfully on commit `558a53eb25062e0a40ea546e4051719989bbc085`; test and lint steps both passed.
+
+Follow-up SILENT CORE inspection confirms that its existing `analysis-bridge.ts` is research-context-only, not a live market-data bridge. The supported source adapter is `MultiProviderFeed`; its internal methods include historical bars, closed bars, live bar subscriptions and feed status. The current candle mapper does not expose volume, and the realtime SignalR listener does not preserve an explicit closed flag. These are bridge-contract issues that must be fixed before confirmed live detections can rely on the stream.
+
+A connected healthy Supabase project named `silent-core` was inspected read-only. It currently has only an RLS-enabled `profiles` table and a `delete-account` Edge Function; no market candle archive or feed bridge exists. Supabase is therefore a candidate shared backend, not an existing integration. The recommended design is authenticated, private Realtime Broadcast for live updates plus an RLS-protected durable candle archive. No database schema or frontend integration has been changed yet.
+
+
+## Pivot-point and trade-plan module (research added)
+
+The original 16-candidate audit found no documented complete formula-based pivot-point implementation. Added candidate #17 QuanTAlib for technical evaluation (Python package, Apache-2.0, six documented pivot families). mtdata-mcp is a methodology reference only because it requires Windows/MT5 and contains live-order tools; Bipins.Trading is a C# secondary reference.
+
+Before implementing this module, verify QuanTAlib's Python API and formula/period semantics. The planned analysis hierarchy is D1/4H bias, H1 trend/levels, 15M setup confirmation and 5M entry refinement; 2M/1M are optional only if the SILENT CORE feed supports them. A qualified plan must include Entry, TP1, TP2 and SL from actual structure and confluence, otherwise WAIT. See `docs/PIVOT_POINT_RESEARCH.md`.
+
+This research is separate from the SILENT CORE live-data bridge. No pivot dependency or strategy logic has been integrated yet.
+
+
+## Pivot module implementation update
+
+Added `src/silent_pattern_ai/pivot_points.py` and `tests/test_pivot_points.py`:
+- Native Classic, Fibonacci, Camarilla, Woodie and DeMark pivot formulas.
+- Timezone-aware `as_of` guard rejects a source candle that has not closed.
+- Source symbol/timeframe/open/close timestamps are retained in the result.
+- Trade-plan geometry helper selects two valid targets and calculates risk/reward; it does not generate a trade signal or fabricate levels.
+
+QuanTAlib's Python wrappers return only the central PP series for the audited pivot methods, while its C# classes expose full support/resistance outputs. It is therefore retained as a formula reference, not added as a runtime dependency. Formula implementation and tests are committed; GitHub Actions run #58 passed (54 tests; Ruff clean).
+
+Completed-session aggregation is now implemented as an explicit caller-supplied session-window primitive. Instrument calendar definitions, MTF alignment, market-structure-derived entry/SL/TP candidates, and integration with actual SILENT CORE closed candles remain separate later checkpoints.
+
+
+## Phase 3 — Candidate research and selection
+
+**COMPLETE — source/feature/licence screening closed for the current 2026-12-15 public repository snapshots.** All 17 candidates are preserved in `CANDIDATE_REGISTER.md`; the detailed feature inventory remains in `REPOSITORY_FEATURE_AUDIT.md`. The register now distinguishes verified licences, restricted/reference-only sources, missing licence, unavailable repository and the one optional TA-Lib adapter. Completion means the candidate-screening decision is documented; it does not certify the correctness or profitability of candidate algorithms. No candidate was removed and no unapproved source was copied.
+
+## Phase 4 — Pivot-point calculations and completed-session inputs
+
+**COMPLETE — formula engine and completed daily/weekly period aggregation have automated CI coverage.** Supports Classic, Fibonacci, Camarilla, Woodie and DeMark levels; timezone-aware as-of guard; source provenance; trade-plan geometry helper; intraday-to-session aggregation; and daily-session-to-week aggregation with explicit market-closure gaps, missing-session checks and DST-safe UTC duration checks. See `PIVOT_POINT_RESEARCH.md`.
+
+Phase 4 does not claim to provide instrument calendars, a SILENT CORE live-feed bridge, market-structure-derived entry/SL/TP, or MTF confluence. Those are later checkpoints. A caller must supply the instrument's correct timezone/session boundaries and expected weekly session windows; the library intentionally does not guess market calendars or holidays.
+
+
+## Phase 3 and Phase 4 completion record — 2026-12-15
+
+### Phase 3 — COMPLETE
+- All 17 registered candidates remain preserved; none was removed.
+- Rechecked current public repository snapshots and GitHub licence metadata.
+- Read available root licence files and corrected the candidate register where repository metadata and licence files differ.
+- TradingPatternScanner has no root LICENSE file in the inspected snapshot and GitHub reports `NOASSERTION`; do not assume reuse rights. Its published accuracy figures are based on synthetic data.
+- Smart Money Concepts has no root licence file in the inspected snapshot; no code reuse without explicit permission.
+- SMC Zones explicitly carries PolyForm Noncommercial 1.0.0.
+- Chart Pattern Backtester remains unavailable (GitHub 404); it is retained but not represented as audited.
+- All other accessible candidates' licence identifiers and commit snapshots are recorded in `CANDIDATE_REGISTER.md`.
+- Feature inventory and final dispositions are recorded in `REPOSITORY_FEATURE_AUDIT.md`.
+- Phase 3 completion means candidate discovery, feature inventory, source availability and licence screening are documented. It does not certify detector accuracy, profitability, or permission to copy code beyond each licence.
+
+### Phase 4 — COMPLETE
+- Native Classic, Fibonacci, Camarilla, Woodie and DeMark formulas.
+- Explicit prior-completed-candle `as_of` guard and source-candle provenance.
+- Completed session aggregation from contiguous, fully covered source bars.
+- Completed larger-period aggregation from caller-specified completed sessions, allowing explicit market-closure gaps.
+- UTC duration/continuity checks handle daylight-saving offset transitions.
+- Invalid, partial, missing, duplicate, overlapping, out-of-order, mixed-series, non-finite and negative-volume inputs are rejected.
+- Trade-plan geometry helper validates supplied entry/stop/target geometry only; it does not create signals or invent levels.
+- Added independent non-symmetric formula fixtures, including DeMark bullish/bearish/equal branches, and expanded session-integrity edge-case tests.
+- GitHub Actions run #85 passed: **72 tests passed** and **Ruff clean**.
+
+The caller still owns the instrument-specific market calendar: correct crypto daily boundary, FX broker rollover, exchange session, holidays, timezone and expected weekly sessions must be supplied explicitly. Phase 4 does not implement those calendars, the SILENT CORE bridge, market-structure detectors, multi-timeframe confluence or live signals; those remain later checkpoints.
+
 
 ## Phase 5 — Market-structure detection (implementation in progress)
 
@@ -41,13 +132,3 @@ Controlled unit tests verify mechanics and no-lookahead boundaries only; they ar
 real-market performance evidence. The module does not generate entries, stops, targets,
 probabilities, or trade recommendations. Phase 5 remains IN PROGRESS until CI passes
 and the implementation receives a complete regression review.
-
-## Phase 3 — Candidate research and selection
-
-**COMPLETE — source/feature/licence screening closed for the current 2026-12-15 public repository snapshots.** All 17 candidates are preserved in `CANDIDATE_REGISTER.md`; the detailed feature inventory remains in `REPOSITORY_FEATURE_AUDIT.md`. The register distinguishes verified licences, restricted/reference-only sources, missing licence, unavailable repository and the optional TA-Lib adapter. Completion documents candidate screening; it does not certify algorithm correctness or profitability. No candidate was removed and no unapproved source was copied.
-
-## Phase 4 — Pivot-point calculations and completed-session inputs
-
-**COMPLETE — formula engine and completed daily/weekly period aggregation have automated CI coverage.** Supports Classic, Fibonacci, Camarilla, Woodie and DeMark levels; timezone-aware as-of guard; source provenance; trade-plan geometry helper; intraday-to-session aggregation; and daily-session-to-week aggregation with explicit market-closure gaps, missing-session checks and DST-safe UTC duration checks. See `PIVOT_POINT_RESEARCH.md`.
-
-Phase 4 does not claim to provide instrument calendars, a SILENT CORE live-feed bridge, market-structure-derived entry/SL/TP, or MTF confluence. A caller must supply the instrument's correct timezone/session boundaries and expected weekly session windows; the library intentionally does not guess market calendars or holidays.
