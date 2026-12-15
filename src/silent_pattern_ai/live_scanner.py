@@ -187,7 +187,7 @@ class LivePatternScanner:
             detector = self.registry.get(detector_id)
             try:
                 found = tuple(detector.detect(context))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - isolate individual detector failures
                 issues.append(DetectorIssue(detector_id, type(exc).__name__, str(exc)[:240]))
                 continue
 
