@@ -157,3 +157,59 @@ def test_requires_verified_user_id_and_valid_poll_interval():
         assert "verified authenticated user ID" in str(exc)
     else:
         raise AssertionError("Expected empty user ID to be rejected")
+
+
+def test_reconnect_resumes_from_last_delivered_candle_cursor():
+    async def scenario():
+        stop = asyncio.Event()
+        reader = FakeReader()
+        first_channel = FakeChannel("", {})
+        second_channel = FakeChannel("", {})
+        first_client = FakeClient(first_channel)
+        second_client = FakeClient(second_channel)
+        clients = [first_client, second_client]
+        delivered = []
+        token_calls = 0
+
+        async def token_provider():
+            nonlocal token_calls
+            token_calls += 1
+            return f"fresh-user-jwt-{token_calls}"
+
+        def handler(batch):
+            delivered.append(batch)
+            if len(delivered) == 1:
+                first_channel.status_callback("CHANNEL_ERROR", "simulated disconnect")
+            else:
+                stop.set()
+
+        async def client_factory(_url, _key):
+            return clients.pop(0)
+
+        watcher = SupabaseRealtimeArchiveWatcher(
+            project_url="https://example.supabase.co",
+            publishable_key="sb_publishable_test",
+            user_id="verified-user-id",
+            token_provider=token_provider,
+            reader_factory=lambda _token: reader,
+            client_factory=client_factory,
+        )
+        await watcher.watch(
+            "BTCUSD",
+            "5m",
+            handler,
+            stop,
+            poll_interval=5,
+            initial_backoff=0.01,
+            maximum_backoff=0.02,
+        )
+
+        assert len(delivered) == 2
+        assert delivered[0][0].candle.opened_at == archived(0).candle.opened_at
+        assert delivered[1][0].candle.opened_at == archived(5).candle.opened_at
+        assert first_channel.unsubscribed and second_channel.unsubscribed
+        assert first_client.closed and second_client.closed
+        assert token_calls == 2
+        assert reader.calls[1][3] == archived(0).candle.opened_at
+
+    asyncio.run(scenario())
