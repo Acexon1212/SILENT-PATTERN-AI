@@ -230,7 +230,7 @@ The MTF result also exposes confirmed institutional/harmonic pattern labels per 
 
 Verification: GitHub Actions run #169 succeeded on commit `6d5c66fc77aec485d15bafee4b53338db65bdbac`: **125 tests passed** and Ruff reported **All checks passed**. This validates controlled implementation mechanics, not genuine-market predictive accuracy, live provider authentication or profitability.
 
-Phase 7 is now materially expanded but remains separate from the SILENT CORE live bridge (checkpoint 9), independent detector replay on genuine archives (checkpoint 17), and trade-plan generation (checkpoint 8).
+Phase 7 is now materially expanded but remains separate from the SILENT CORE live bridge (checkpoint 9), independent detector replay on genuine archives (checkpoint 17), and trade-plan generation (checkpoint 15 workstream).
 
 ## Trade-plan generation — evidence-gated vertical slice (checkpoint 15 workstream)
 
