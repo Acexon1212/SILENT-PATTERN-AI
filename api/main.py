@@ -82,6 +82,12 @@ def timeframe_seconds(timeframe: str) -> int:
         raise HTTPException(status_code=422, detail="Unsupported timeframe.")
 
 
+def resolve_scan_timeframe(requested: str, *, replay: bool, style_frames: dict[str, str]) -> str:
+    timeframe = requested.strip().lower() if replay else style_frames["entry"]
+    timeframe_seconds(timeframe)
+    return timeframe
+
+
 @app.get("/healthz")
 def healthz():
     configured = bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY)
@@ -108,8 +114,9 @@ def scan_patterns(
         raise HTTPException(status_code=422, detail="Unsupported trading style.")
     # Normal live scans use the preset's execution timeframe. Historical replay
     # must instead analyze the exact chart timeframe being stepped through.
-    timeframe = payload.timeframe.strip().lower() if payload.as_of is not None else style_frames["entry"]
-    timeframe_seconds(timeframe)
+    timeframe = resolve_scan_timeframe(
+        payload.timeframe, replay=payload.as_of is not None, style_frames=style_frames
+    )
     requested_frames = sorted(set(style_frames.values()) | {"1d", timeframe})
     archives = {}
     archive_errors = {}
