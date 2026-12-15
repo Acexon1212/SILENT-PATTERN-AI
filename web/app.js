@@ -270,23 +270,26 @@ function renderPatternMeter(result) {
   const reasonNode = byId("pattern-meter-reason");
   const statusNode = byId("pattern-meter-status");
   const supplied = result?.directional_meter || {};
-  const valid = result?.status === "ANALYZED" && Number(result?.candle_count) >= 100;
-  const position = valid ? supplied.position : "WAIT / UNASSESSED";
+  const fresh = result?.status === "ANALYZED" && Number(result?.candle_count) >= 20;
+  const score = fresh && Number.isFinite(Number(supplied.score)) ? Number(supplied.score) : 0;
+  const position = fresh ? (supplied.position || "WAIT / UNASSESSED") : "WAIT / UNASSESSED";
   const classes = {
-    "STRONG SELL": "meter-reading-strong-sell",
-    "SELL": "meter-reading-sell",
-    "NEUTRAL": "meter-reading-neutral",
-    "BUY": "meter-reading-buy",
-    "STRONG BUY": "meter-reading-strong-buy",
-    "WAIT / UNASSESSED": "meter-reading-wait",
+    "STRONG SELL": "meter-reading-strong-sell", "SELL": "meter-reading-sell",
+    "NEUTRAL": "meter-reading-neutral", "BUY": "meter-reading-buy",
+    "STRONG BUY": "meter-reading-strong-buy", "WAIT / UNASSESSED": "meter-reading-wait",
   };
-  if (meter) meter.className = "direction-meter " + (classes[position] || classes["WAIT / UNASSESSED"]);
-  if (meter) meter.setAttribute("aria-label", position);
-  if (positionNode) positionNode.textContent = position;
-  if (reasonNode) reasonNode.textContent = supplied.reason || "Waiting for fresh, non-conflicting closed-candle evidence.";
+  if (meter) {
+    meter.className = "direction-meter " + (classes[position] || classes["WAIT / UNASSESSED"]);
+    meter.style.setProperty("--meter-position", ((score + 100) / 200 * 100) + "%");
+    meter.setAttribute("aria-label", position + ", score " + score);
+    meter.dataset.evidenceState = supplied.evidence_state || "NO_EVIDENCE";
+  }
+  if (positionNode) positionNode.textContent = position + (fresh && Math.abs(score) > 0 ? " · " + score.toFixed(0) : "");
+  if (reasonNode) reasonNode.textContent = supplied.reason || "Waiting for fresh closed-candle pattern or pivot-zone evidence.";
   if (statusNode) {
-    statusNode.textContent = valid ? "ARCHIVE ANALYSED" : "WAIT";
-    statusNode.className = "status-tag " + (valid ? "connected" : "pending");
+    const state = fresh ? (supplied.evidence_state || "NO EVIDENCE") : "WAIT";
+    statusNode.textContent = state;
+    statusNode.className = "status-tag " + (fresh && state !== "NO_EVIDENCE" ? "connected" : "pending");
   }
 }
 
