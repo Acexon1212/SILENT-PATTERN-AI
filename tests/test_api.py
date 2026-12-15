@@ -1,10 +1,12 @@
 from importlib import import_module
+
+from fastapi.testclient import TestClient
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
 api_main = import_module("main")
-client = api_main.TestClient(api_main.app)
+client = TestClient(api_main.app)
 
 
 def test_health_endpoint_reports_service_identity():
