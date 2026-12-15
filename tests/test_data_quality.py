@@ -34,12 +34,18 @@ def test_negative_volume_is_rejected() -> None:
     assert "volume must be non-negative" in validate_candle(candle(volume=-1.0))
 
 
-def test_series_must_be_chronological_and_non_overlapping() -> None:
+def test_series_overlap_is_rejected() -> None:
     first = candle()
-    second = candle(datetime(2026, 1, 1, 0, 30, tzinfo=UTC))
-    errors = validate_candle_series([first, second])
-    assert any("not strictly chronological" in error for error in errors)
+    overlapping = candle(datetime(2026, 1, 1, 0, 30, tzinfo=UTC))
+    errors = validate_candle_series([first, overlapping])
     assert any("intervals overlap" in error for error in errors)
+
+
+def test_series_out_of_order_is_rejected() -> None:
+    later = candle(datetime(2026, 1, 1, 1, tzinfo=UTC))
+    earlier = candle()
+    errors = validate_candle_series([later, earlier])
+    assert any("not strictly chronological" in error for error in errors)
 
 
 def test_empty_series_is_rejected() -> None:
