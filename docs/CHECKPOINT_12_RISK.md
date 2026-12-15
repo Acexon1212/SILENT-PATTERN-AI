@@ -27,3 +27,8 @@ The event-driven simulator now accepts an optional `RiskPolicy` and caller-provi
 Portfolio snapshots now include the caller-defined session identifier, session drawdown and consecutive losing closed-trade count. The result reports maximum observed session drawdown, completed trade count and ending loss streak. A closed trade is counted only when the position returns to flat; net trade P&L accounts for allocated entry and exit fees when updating the loss streak.
 
 The simulator does not guess a trading day or timezone. The caller's session identifier function defines the boundary. Controlled tests validate arithmetic and state transitions only; they are not historical performance testing.
+
+
+## Verification update — CI passed
+
+GitHub Actions run #266 on commit `1f0008f1ed130c4c300c59e9f940bbab0aef0865` succeeded: **177 tests passed** and Ruff reported **All checks passed**. These are controlled software tests only, not a strategy performance experiment or market-effectiveness validation.
