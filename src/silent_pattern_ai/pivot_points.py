@@ -38,6 +38,8 @@ class PivotLevels:
     s1: float
     s2: float
     s3: float | None
+    r4: float | None
+    s4: float | None
 
 
 def calculate_pivot_levels(
@@ -83,16 +85,19 @@ def calculate_pivot_levels(
         r2, s2 = pp + price_range, pp - price_range
         r3 = high + 2.0 * (pp - low)
         s3 = low - 2.0 * (high - pp)
+        r4 = s4 = None
     elif method == PivotMethod.FIBONACCI:
         pp = (high + low + close) / 3.0
         r1, s1 = pp + 0.382 * price_range, pp - 0.382 * price_range
         r2, s2 = pp + 0.618 * price_range, pp - 0.618 * price_range
         r3, s3 = pp + price_range, pp - price_range
+        r4 = s4 = None
     elif method == PivotMethod.CAMARILLA:
         pp = (high + low + close) / 3.0
-        r1, s1 = close + price_range * 1.1 / 12.0, close - price_range * 1.1 / 12.0
-        r2, s2 = close + price_range * 1.1 / 6.0, close - price_range * 1.1 / 6.0
-        r3, s3 = close + price_range * 1.1 / 4.0, close - price_range * 1.1 / 4.0
+        r1, s1 = close + price_range * (1.0833 / 12.0), close - price_range * (1.0833 / 12.0)
+        r2, s2 = close + price_range * (1.1666 / 12.0), close - price_range * (1.1666 / 12.0)
+        r3, s3 = close + price_range * (1.25 / 12.0), close - price_range * (1.25 / 12.0)
+        r4, s4 = close + price_range * (1.5 / 12.0), close - price_range * (1.5 / 12.0)
     elif method == PivotMethod.WOODIE:
         pp = (high + low + 2.0 * close) / 4.0
         r1, s1 = 2.0 * pp - low, 2.0 * pp - high
@@ -107,12 +112,12 @@ def calculate_pivot_levels(
             x = high + low + 2.0 * close
         pp = x / 4.0
         r1, s1 = x / 2.0 - low, x / 2.0 - high
-        r2 = s2 = r3 = s3 = None
+        r2 = s2 = r3 = s3 = r4 = s4 = None
     else:
         raise ValueError(f"unsupported pivot method: {method}")
 
     levels = (pp, r1, r2, s1, s2)
-    optional_levels = (r3, s3)
+    optional_levels = (r3, s3, r4, s4)
     if not all(math.isfinite(value) for value in levels):
         raise ValueError("pivot calculation produced a non-finite level")
     if not all(value is None or math.isfinite(value) for value in optional_levels):
@@ -131,6 +136,8 @@ def calculate_pivot_levels(
         s1=s1,
         s2=s2,
         s3=s3,
+        r4=r4,
+        s4=s4,
     )
 
 
