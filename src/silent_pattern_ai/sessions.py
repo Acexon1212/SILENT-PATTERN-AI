@@ -7,8 +7,8 @@ guess exchange calendars, FX broker rollovers, holidays, or daylight-saving rule
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Sequence
 
 from .models import Candle
 
