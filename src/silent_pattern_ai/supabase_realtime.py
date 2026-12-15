@@ -177,8 +177,8 @@ class SupabaseRealtimeArchiveWatcher:
         cursor: tuple[datetime, str] | None,
         on_candles: CandleHandler,
         access_token: str,
-    ) -> datetime | None:
-        """Deliver a bounded initial snapshot, then every later page without gaps."""
+    ) -> tuple[datetime, str] | None:
+        """Deliver a bounded initial snapshot, then every later archived page."""
         reader = self.reader_factory(access_token)
         if cursor is None:
             batch = await asyncio.to_thread(
