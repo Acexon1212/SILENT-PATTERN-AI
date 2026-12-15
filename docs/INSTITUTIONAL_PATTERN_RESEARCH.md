@@ -39,3 +39,9 @@ Native retracement levels (0.236, 0.382, 0.500, 0.618 and 0.786 by default) are 
 A first strict XABCD Gartley detector is implemented using confirmed alternating swing pivots. It checks AB/XA near 0.618, BC/AB within the configured 0.382–0.886 band, CD/BC within 1.272–1.618, and AD/XA near 0.786. Ratio tolerance is explicit and configurable. The pattern is only available after all five pivots are confirmed by `as_of`.
 
 Only the Gartley family is implemented in this slice. Bat, Butterfly, Crab, Shark and Cypher families remain pending. Ratio matches are geometry labels, not predictive evidence.
+
+
+### Additional harmonic families
+The harmonic engine now supports Gartley, Bat, Butterfly and Crab ratio templates through one shared detector. Each family has explicit AB/XA, BC/AB, CD/BC and AD/XA ranges; the tolerance widens each boundary. The original Gartley-only function remains as a compatibility wrapper. Patterns are only emitted from five alternating pivots whose confirmation timestamps are no later than `as_of`.
+
+Shark and Cypher are not implemented. The current implementation is a completed-pivot geometric classifier; it does not project a future D point, estimate a probability, or prove that a pattern will reverse.
