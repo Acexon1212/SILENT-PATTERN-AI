@@ -28,8 +28,8 @@ def calculate_pivot_families(previous: Candle) -> list[dict[str, object]]:
     classic = (high + low + close) / 3
     fib = (high + low + close) / 3
     woodie = (high + low + 2 * close) / 4
-    x = (high + 2 * low + close) if close > open_price else (
-        (2 * high + low + close) if close < open_price else high + low + 2 * close
+    x = (2 * high + low + close) if close > open_price else (
+        (high + 2 * low + close) if close < open_price else high + low + 2 * close
     )
     demark = x / 4
     families = {
@@ -102,6 +102,15 @@ def build_style_trade_plan(
                 "timeframes": config, "mtf": {"bias": bias, "structure": structure},
                 "pivot_levels": list(pivot_levels)}
     if bias == "BULLISH":
+        nearby_pivot_supports = [
+            float(p["price"]) for p in pivot_levels
+            if str(p["level"]).startswith("S") and float(p["price"]) < current
+            and (current - float(p["price"])) / current <= 0.005
+        ]
+        if not nearby_pivot_supports:
+            return {"status": "WAIT", "reason": "No nearby daily pivot support confirms the bullish entry area.",
+                    "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+                    "pivot_levels": list(pivot_levels)}
         supports = [s.price for s in entry_structure.swings if s.kind == "LOW" and s.price < current]
         supports += [float(p["price"]) for p in pivot_levels
                      if str(p["level"]).startswith("S") and float(p["price"]) < current]
@@ -118,6 +127,15 @@ def build_style_trade_plan(
         targets = sorted(set(v for v in targets if v > current))
         ordered = [v for v in targets if (v - current) / risk >= 1.0]
     else:
+        nearby_pivot_resistances = [
+            float(p["price"]) for p in pivot_levels
+            if str(p["level"]).startswith("R") and float(p["price"]) > current
+            and (float(p["price"]) - current) / current <= 0.005
+        ]
+        if not nearby_pivot_resistances:
+            return {"status": "WAIT", "reason": "No nearby daily pivot resistance confirms the bearish entry area.",
+                    "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+                    "pivot_levels": list(pivot_levels)}
         resistances = [s.price for s in entry_structure.swings if s.kind == "HIGH" and s.price > current]
         resistances += [float(p["price"]) for p in pivot_levels
                         if str(p["level"]).startswith("R") and float(p["price"]) > current]
