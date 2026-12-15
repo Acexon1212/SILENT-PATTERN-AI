@@ -14,7 +14,7 @@
 | 10 | Strategy backtesting engine contract and execution semantics | IMPLEMENTED — CI verified; no historical strategy run performed |
 | 11 | Minimal event-driven backtesting vertical slice | IMPLEMENTED — CI verified; fixture tests only |
 | 12 | Cost-aware accounting, portfolio and risk metrics | IMPLEMENTED — CI verified; fixture tests only |
-| 13 | Walk-forward, out-of-sample and robustness diagnostics | IMPLEMENTED — CI pending; no historical strategy run performed |
+| 13 | Walk-forward, out-of-sample and robustness diagnostics | IMPLEMENTED — CI verified; no historical strategy run performed |
 | 14 | Remaining detector families: classical, harmonic, SMC/ICT | IMPLEMENTED — Shark/Cypher added; broader market validation remains in checkpoint 17 |
 | 15 | Unified evidence, confluence, ranking and level proposals | IN PROGRESS — MTF alignment and causal live-scanner orchestration foundation added; validated ranking and level proposals pending |
 | 16 | Research application interface and reports | PENDING |
@@ -353,5 +353,7 @@ Added `src/silent_pattern_ai/validation.py`, `tests/test_validation.py` and
   clustering or regime changes; these outputs are scenario diagnostics, not forecasts.
 - No candle data was fetched, no strategy was run, and no historical strategy
   backtest or profitability experiment was performed.
-- CI run #271 passed all 186 tests but Ruff found two style findings; those are being
-  corrected before the checkpoint is marked verified.
+- Initial CI run #271 passed all 186 tests but Ruff found two style findings. Both
+  were corrected. GitHub Actions run #274 succeeded on commit
+  `6ee386bbbf2478892c4e80409ece60d1c4aa7d70`: **186 tests passed** and Ruff
+  reported **All checks passed**. These are controlled software tests only.
