@@ -16,7 +16,7 @@
 | 12 | Cost-aware accounting, portfolio and risk metrics | PENDING |
 | 13 | Walk-forward, out-of-sample and robustness diagnostics | PENDING |
 | 14 | Remaining detector families: classical, harmonic, SMC/ICT | IMPLEMENTED — Shark/Cypher added; broader market validation remains in checkpoint 17 |
-| 15 | Unified evidence, confluence, ranking and level proposals | PENDING |
+| 15 | Unified evidence, confluence, ranking and level proposals | IN PROGRESS — MTF structure-alignment foundation added; unified ranking and level proposals pending |
 | 16 | Research application interface and reports | PENDING |
 | 17 | Genuine-market detector and strategy evaluation | PENDING — traceable SILENT CORE data required |
 | 18 | Full regression, security, licence and documentation review | PENDING |
@@ -206,3 +206,10 @@ This closes the detector implementation phase, not live-market validation. The f
 Begin the causal MTF engine with D1, 4H, 1H, 15M and 5M. Each timeframe must carry its own source, coverage, latest closed timestamp and data-quality status. Align only completed candles; do not promote a forming higher-timeframe candle to confirmed evidence. Conflicts between timeframes should produce a neutral/WAIT state rather than forced confluence. 1M/2M are optional only where the live provider supplies reliable coverage.
 
 Phase 7 must remain independent of strategy backtesting and must not generate entries, targets or stops until the later trade-plan checkpoint has sufficient evidence.
+
+
+## Phase 7 — Multi-timeframe analysis engine (first slice implemented)
+
+Added `src/silent_pattern_ai/multi_timeframe.py` and `tests/test_multi_timeframe.py`. The first slice independently analyzes D1, 4H, 1H, 15M and 5M closed-candle structure, records per-timeframe readiness/bias/latest close, derives the D1/4H/1H higher-timeframe bias, and returns WAIT for missing, short, neutral or conflicting evidence. 1M/2M remain opt-in only when reliable source coverage exists.
+
+The engine does not assume a fixed stale-data threshold or instrument session calendar, and it does not create trade plans. See `docs/MULTI_TIMEFRAME_RESEARCH.md`. This slice remains subject to CI verification and will be expanded with source coverage, session alignment and richer pattern evidence.
