@@ -257,7 +257,7 @@ Tests cover long and short plans, mixed/incomplete MTF rejection, insufficient r
 ### SILENT-PATTERN-AI consumer
 - Added `src/silent_pattern_ai/supabase_archive.py`, a standard-library REST reader requiring the publishable key plus a current authenticated user JWT.
 - It queries only the requested symbol/timeframe and explicit close evidence, maps rows to the existing `Candle` model, preserves provider/feed/observed-at/idempotency provenance, sorts chronologically and rejects malformed data.
-- Added controlled unit tests. These validate reader mechanics only, not market performance.
+- Added controlled unit tests. GitHub Actions run #197 passed: 138 tests and Ruff clean. These validate reader mechanics only, not market performance.
 
 ### Remaining acceptance work
 - In Supabase Dashboard, set the GitHub Pages site URL and redirect allowlist documented in `SILENT-CORE-/docs/SUPABASE_SETUP.md`.
