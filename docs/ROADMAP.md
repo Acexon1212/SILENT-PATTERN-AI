@@ -83,6 +83,6 @@ Completed-session aggregation is now implemented as an explicit caller-supplied 
 
 ## Phase 4 — Pivot-point calculations and completed-session inputs
 
-**IMPLEMENTED — formula engine and explicit session aggregation have code and automated CI coverage.** Supports Classic, Fibonacci, Camarilla, Woodie and DeMark levels; timezone-aware as-of guard; source provenance; trade-plan geometry helper; and explicit completed-session OHLCV aggregation with gap/overlap/partial-bar/DST checks. See `PIVOT_POINT_RESEARCH.md`.
+**COMPLETE — formula engine and completed daily/weekly period aggregation have automated CI coverage.** Supports Classic, Fibonacci, Camarilla, Woodie and DeMark levels; timezone-aware as-of guard; source provenance; trade-plan geometry helper; intraday-to-session aggregation; and daily-session-to-week aggregation with explicit market-closure gaps, missing-session checks and DST-safe UTC duration checks. See `PIVOT_POINT_RESEARCH.md`.
 
-Phase 4 does not claim to provide instrument calendars, a SILENT CORE live-feed bridge, market-structure-derived entry/SL/TP, or MTF confluence. Those are later checkpoints. A caller must supply correct completed session boundaries and source bars.
+Phase 4 does not claim to provide instrument calendars, a SILENT CORE live-feed bridge, market-structure-derived entry/SL/TP, or MTF confluence. Those are later checkpoints. A caller must supply the instrument's correct timezone/session boundaries and expected weekly session windows; the library intentionally does not guess market calendars or holidays.
