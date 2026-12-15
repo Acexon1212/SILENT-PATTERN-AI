@@ -17,7 +17,7 @@ def series(timeframe, as_of, *, direction="BULLISH", count=7):
         closes = [8, 10, 14, 11, 12, 10, 16]
     else:
         highs = [20, 18, 15, 17, 19, 16, 15]
-        lows = [15, 13, 10, 12, 14, 11, 8]
+        lows = [15, 13, 10, 12, 14, 8, 8]
         opens = [17, 16, 12, 14, 16, 12, 10]
         closes = [18, 14, 11, 16, 17, 9, 9]
     seconds = DURATIONS[timeframe]
