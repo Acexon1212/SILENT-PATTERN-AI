@@ -77,3 +77,16 @@ New candidate #17, QuanTAlib, explicitly documents Classic, Fibonacci, Camarilla
 The mtdata-mcp repository documents a more complete read-only levels workflow: prior-completed-bar pivots, M15/H1/H4/D1 support/resistance, confluence and optional volume profile. It requires Windows + a running MT5 terminal and also contains live-order tools, so it is retained as a methodology reference only, not a runtime dependency. Bipins.Trading is another reference but uses C#/.NET.
 
 The proposed multi-timeframe structure is D1/4H bias, H1 trend and levels, 15M setup confirmation, 5M entry refinement, with 2M/1M optional only if SILENT CORE supplies reliable data. Entry, TP1, TP2 and SL are generated from confirmed structure and opposing pivot/SR zones; missing or conflicting evidence produces WAIT, not invented levels.
+
+
+## Phase 3 source and licence verification closure (2026-12-15)
+
+The current source-tree snapshot was checked for all available repositories. Licence files were fetched and inspected where present. The verified findings and exact commit snapshots are recorded in `CANDIDATE_REGISTER.md`. Important corrections to the initial triage:
+
+- TradingPatternScanner's checked licence is **CC BY-NC-SA 4.0**, not an unrestricted permissive licence. Its synthetic-data accuracy figures are not real-market validation.
+- Smart Money Concepts has tests and a TypeScript package tree, but no root licence file was found in the inspected repository tree; do not copy or redistribute its code without permission.
+- SMC Zones Pine carries PolyForm Noncommercial 1.0.0.
+- Candidate #9 still returns GitHub 404 and remains unverified.
+- All other available candidates' current licence files were checked at the commit snapshots recorded in the register.
+
+This closes source discovery, feature inventory, licence screening and initial disposition. It does not claim line-by-line algorithm verification for every detector, nor approve wholesale dependencies. Each detector still requires its own causal contract, tests and genuine-market replay before it can be relied upon.
