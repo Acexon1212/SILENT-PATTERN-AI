@@ -237,10 +237,8 @@ async function replayStep(delta) {
   const sequence = ++replayScanSequence;
   const prefix = latestCandles.slice(0, replayIndex + 1);
   const asOf = prefix.at(-1)?.closed_at;
-  const savedPatterns = latestPatterns;
   replayPatterns = [];
-  latestPatterns = [];
-  renderCandles(prefix, activeSeries.symbol, activeSeries.timeframe);
+  renderCandles(prefix, activeSeries.symbol, activeSeries.timeframe, replayPatterns);
   try {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
@@ -260,8 +258,7 @@ async function replayStep(delta) {
     if (!response.ok) throw new Error(result.detail || "Replay detector request failed (" + response.status + ").");
     if (sequence !== replayScanSequence) return;
     replayPatterns = Array.isArray(result.patterns) ? result.patterns : [];
-    latestPatterns = replayPatterns;
-    renderCandles(prefix, activeSeries.symbol, activeSeries.timeframe);
+    renderCandles(prefix, activeSeries.symbol, activeSeries.timeframe, replayPatterns);
     setText("replay-candle-detail",
       "As-of close " + formatTime(asOf) + " · " + replayPatterns.length +
       " detector findings · " + (result.status === "WAIT_DATA" ? "WAIT_DATA" : "causal scan"));
@@ -271,8 +268,6 @@ async function replayStep(delta) {
       setText("replay-candle-detail", "Replay scan unavailable: " + (error?.message || "Unknown error"));
       setText("replay-candle-glyph", "!");
     }
-  } finally {
-    if (sequence === replayScanSequence) latestPatterns = savedPatterns;
   }
 }
 
@@ -362,7 +357,7 @@ async function runResearchEventStudy() {
     " events, " + horizon + "-candle forward window. Descriptive event study only; no trade entries, fees, slippage or strategy profitability tested.");
 }
 
-function renderCandles(rows, symbol, timeframe) {
+function renderCandles(rows, symbol, timeframe, patternRows = latestPatterns) {
   const chart = document.querySelector(".chart-empty");
   if (!chart) return;
   let svg = chart.querySelector("#archive-candle-svg");
@@ -405,7 +400,7 @@ function renderCandles(rows, symbol, timeframe) {
     body.setAttribute("fill", color); body.setAttribute("rx", "1");
     nodes.push(wick, body);
   }
-  for (const pattern of latestPatterns) {
+  for (const pattern of patternRows) {
     const stamp = pattern.formed_at || pattern.confirmed_at;
     const start = visible.findIndex(row => Date.parse(row.opened_at) >= Date.parse(stamp));
     if (start >= 0 && Number.isFinite(Number(pattern.lower)) && Number.isFinite(Number(pattern.upper))) {
