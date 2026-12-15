@@ -4,8 +4,8 @@ import pytest
 
 from silent_pattern_ai.models import Candle
 from silent_pattern_ai.multi_timeframe import (
-    DEFAULT_TIMEFRAMES,
     analyze_multi_timeframe,
+    DEFAULT_TIMEFRAMES,
 )
 
 
