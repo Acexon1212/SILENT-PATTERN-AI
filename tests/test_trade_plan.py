@@ -1,9 +1,8 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from silent_pattern_ai import multi_timeframe as mtf
 from silent_pattern_ai.models import Candle
-from silent_pattern_ai.multi_timeframe import DEFAULT_TIMEFRAMES
+from silent_pattern_ai.multi_timeframe import DEFAULT_TIMEFRAMES, analyze_multi_timeframe
 from silent_pattern_ai.trade_plan import PriceEvidence, generate_trade_plan
 
 
@@ -27,7 +26,7 @@ def series(timeframe, as_of, bearish=False):
 
 def aligned_analysis(as_of, bearish=False):
     candles = {tf: series(tf, as_of, bearish) for tf in DEFAULT_TIMEFRAMES}
-    return mtf.analyze_multi_timeframe(candles, as_of=as_of)
+    return analyze_multi_timeframe(candles, as_of=as_of)
 
 
 def level(price, source, at, confirmed=True):
