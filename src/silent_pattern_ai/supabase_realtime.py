@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import logging
 import math
 from collections.abc import Awaitable, Callable
 from datetime import datetime
@@ -20,6 +21,7 @@ TokenProvider = Callable[[], Awaitable[str]]
 ReaderFactory = Callable[[str], SupabaseArchiveReader]
 ClientFactory = Callable[[str, str], Awaitable[Any]]
 CandleHandler = Callable[[list[ArchivedCandle]], object]
+logger = logging.getLogger(__name__)
 
 
 class SupabaseRealtimeError(RuntimeError):
@@ -100,7 +102,11 @@ class SupabaseRealtimeArchiveWatcher:
 
                 wake = asyncio.Event()
                 channel = client.channel(topic, {"config": {"private": True}})
-                channel.on_broadcast("candles_archived", lambda _payload: wake.set())
+
+                def on_broadcast(_payload: object, event: asyncio.Event = wake) -> None:
+                    event.set()
+
+                channel.on_broadcast("candles_archived", on_broadcast)
                 await channel.subscribe()
 
                 cursor = await self._drain_archive(
@@ -123,9 +129,10 @@ class SupabaseRealtimeArchiveWatcher:
                     cursor = await self._drain_archive(
                         normalized_symbol, normalized_timeframe, cursor, on_candles, access_token
                     )
-            except Exception:
+            except Exception:  # noqa: BLE001 - reconnect boundary for SDK/network failures
                 if stop_event.is_set():
                     break
+                logger.exception("Realtime connection failed; retrying with archive recovery.")
                 try:
                     await asyncio.wait_for(stop_event.wait(), timeout=backoff)
                 except TimeoutError:
@@ -135,13 +142,13 @@ class SupabaseRealtimeArchiveWatcher:
                 if channel is not None:
                     try:
                         await channel.unsubscribe()
-                    except Exception:
-                        pass
+                    except Exception:  # noqa: BLE001 - cleanup must not mask reconnect
+                        logger.warning("Realtime channel cleanup failed.", exc_info=True)
                 if client is not None:
                     try:
                         await client.aclose()
-                    except Exception:
-                        pass
+                    except Exception:  # noqa: BLE001 - cleanup must not mask reconnect
+                        logger.warning("Supabase client cleanup failed.", exc_info=True)
 
     async def _get_access_token(self) -> str:
         token = await self.token_provider()
