@@ -89,3 +89,16 @@ def test_rejects_mixed_symbols_and_invalid_parameters():
         detect_fair_value_gaps([*candles, bad], as_of=bad.closed_at)
     with pytest.raises(ValueError, match="must be positive"):
         detect_order_blocks(candles, as_of=candles[-1].closed_at, search_back=0)
+
+
+def test_institutional_patterns_accept_unavailable_volume_without_fabricating_zero():
+    from dataclasses import replace
+
+    candles = [replace(candle, volume=None, tick_volume=412, volume_source="BiQuote")
+               for candle in make_bars([
+                   (10, 12, 9, 11), (11, 14, 10, 13), (14, 16, 13, 15),
+               ])]
+    gaps = detect_fair_value_gaps(candles, as_of=candles[-1].closed_at)
+    assert len(gaps) == 1
+    assert candles[0].volume is None
+    assert candles[0].tick_volume == 412
