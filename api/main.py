@@ -106,8 +106,11 @@ def scan_patterns(
     style_frames = STYLE_TIMEFRAMES.get(trading_style)
     if style_frames is None:
         raise HTTPException(status_code=422, detail="Unsupported trading style.")
-    timeframe = style_frames["entry"]
-    requested_frames = sorted(set(style_frames.values()) | {"1d"})
+    # Normal live scans use the preset's execution timeframe. Historical replay
+    # must instead analyze the exact chart timeframe being stepped through.
+    timeframe = payload.timeframe.strip().lower() if payload.as_of is not None else style_frames["entry"]
+    timeframe_seconds(timeframe)
+    requested_frames = sorted(set(style_frames.values()) | {"1d", timeframe})
     archives = {}
     archive_errors = {}
     for frame in requested_frames:
