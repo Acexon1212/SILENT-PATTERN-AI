@@ -200,8 +200,65 @@ def scan_patterns(
     latest = archived[-1]
     age_seconds = max(0.0, (datetime.now(UTC) - latest.observed_at).total_seconds())
     stale_after = timeframe_seconds(timeframe) * 3
+    stale = age_seconds > stale_after
+
+    # Geometry uses confirmed closed-candle swings only; it is conditional
+    # until a separate multi-timeframe alignment check confirms the setup.
+    confirmed_highs = sorted({point.price for point in structure.swings if point.kind == "HIGH" and point.confirmed_at <= as_of})
+    confirmed_lows = sorted({point.price for point in structure.swings if point.kind == "LOW" and point.confirmed_at <= as_of})
+    last_price = candles[-1].close
+    for pattern in patterns:
+        direction = pattern.get("direction")
+        plan = None
+        if not stale and direction in {"BULLISH", "BEARISH"}:
+            if direction == "BULLISH":
+                stops = [price for price in confirmed_lows if price < last_price]
+                targets = sorted(price for price in confirmed_highs if price > last_price)
+                stop = max(stops) if stops else None
+            else:
+                stops = [price for price in confirmed_highs if price > last_price]
+                targets = sorted((price for price in confirmed_lows if price < last_price), reverse=True)
+                stop = min(stops) if stops else None
+            if stop is not None and len(targets) >= 2:
+                risk = abs(last_price - stop)
+                reward_one = abs(targets[0] - last_price)
+                reward_two = abs(targets[1] - last_price)
+                if risk > 0 and reward_one > 0 and reward_two > reward_one:
+                    plan = {
+                        "status": "CONDITIONAL",
+                        "direction": "LONG" if direction == "BULLISH" else "SHORT",
+                        "entry": last_price, "tp1": targets[0], "tp2": targets[1], "sl": stop,
+                        "risk_reward_1": round(reward_one / risk, 3),
+                        "risk_reward_2": round(reward_two / risk, 3),
+                        "entry_source": "latest provider-confirmed closed candle",
+                        "stop_source": "nearest confirmed opposing swing",
+                        "target_source": "next two confirmed structure swings",
+                        "limitations": ["Single-timeframe geometry only; wait for CORE multi-timeframe alignment and fresh quote confirmation."],
+                    }
+        pattern["trade_plan"] = plan
+        if direction in {"BULLISH", "BEARISH"} and pattern.get("status") in {"CONFIRMED", "ACTIVE", "DEVELOPING"}:
+            pattern["directional_evidence"] = True
+
+    bullish_count = sum(1 for item in patterns if item.get("direction") == "BULLISH" and item.get("directional_evidence"))
+    bearish_count = sum(1 for item in patterns if item.get("direction") == "BEARISH" and item.get("directional_evidence"))
+    if stale or (bullish_count == 0 and bearish_count == 0) or (bullish_count and bearish_count):
+        meter_position = "WAIT / UNASSESSED"
+        meter_reason = "Stale, missing or conflicting pattern evidence."
+    elif bullish_count >= 3:
+        meter_position = "STRONG BUY"
+        meter_reason = "At least three bullish detector findings; single-timeframe research evidence only."
+    elif bullish_count:
+        meter_position = "BUY"
+        meter_reason = "Bullish detector findings; single-timeframe research evidence only."
+    elif bearish_count >= 3:
+        meter_position = "STRONG SELL"
+        meter_reason = "At least three bearish detector findings; single-timeframe research evidence only."
+    else:
+        meter_position = "SELL"
+        meter_reason = "Bearish detector findings; single-timeframe research evidence only."
+
     return {
-        "status": "STALE_DATA" if age_seconds > stale_after else "ANALYZED",
+        "status": "STALE_DATA" if stale else "ANALYZED",
         "symbol": symbol,
         "timeframe": timeframe,
         "candle_count": len(candles),
@@ -212,6 +269,7 @@ def scan_patterns(
         "age_seconds": round(age_seconds, 2),
         "stale_after_seconds": stale_after,
         "mixed_sources": False,
+        "directional_meter": {"position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},
         "patterns": patterns,
         "market_structure": {
             "regime": structure.regime,
