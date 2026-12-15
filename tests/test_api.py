@@ -27,3 +27,14 @@ def test_timeframe_staleness_windows_are_explicit():
     assert api_main.timeframe_seconds("15m") == 900
     assert api_main.timeframe_seconds("4h") == 14400
     assert api_main.timeframe_seconds("1d") == 86400
+
+
+
+def test_scan_request_accepts_historical_as_of_timestamp():
+    request = api_main.ScanRequest(
+        symbol="BTCUSDT",
+        timeframe="1m",
+        as_of="2026-12-15T12:30:00Z",
+    )
+    assert request.as_of is not None
+    assert request.as_of.isoformat().startswith("2026-12-15T12:30:00")
