@@ -6,6 +6,7 @@ claim strategy profitability and never authorizes order execution.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import pairwise
 from math import isfinite
 
 from .market_structure import MarketStructureResult
@@ -202,7 +203,7 @@ def calculate_market_context(
     true_ranges: list[float] = []
     plus_dm: list[float] = []
     minus_dm: list[float] = []
-    for previous, current in zip(candles, candles[1:]):
+    for previous, current in pairwise(candles):
         up = current.high - previous.high
         down = previous.low - current.low
         plus_dm.append(up if up > down and up > 0 else 0.0)
