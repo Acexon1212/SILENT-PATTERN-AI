@@ -28,3 +28,31 @@
 .meter-reading-buy .direction-meter-state strong,.meter-reading-strong-buy .direction-meter-state strong{color:#70ddb0}
 .meter-reading-sell .direction-meter-state strong,.meter-reading-strong-sell .direction-meter-state strong{color:#f08a96}
 @media(prefers-reduced-motion:reduce){.meter-needle{animation:none!important;transition:none}}
+
+/* Style-aware scan controls and mobile-safe trade geometry */
+.style-selector{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 12px;padding:14px 16px;border:1px solid #213747;background:linear-gradient(120deg,#10212b,#0e1722)}
+.style-selector p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+.style-selector .field{min-width:min(100%,270px)}
+.pattern-trade-plan{min-width:0;overflow:hidden}
+.pattern-trade-plan h4{margin:12px 0;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.pattern-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:13px 0}
+.plan-level{display:flex;flex-direction:column;justify-content:space-between;gap:9px;min-width:0;min-height:72px;padding:12px;border:1px solid #263849;border-radius:10px;background:#0a131e}
+.plan-level span{font:9px 'DM Mono',monospace;letter-spacing:1px;color:var(--muted);white-space:normal;line-height:1.35}
+.plan-level strong{display:block;min-width:0;font:700 clamp(13px,3.8vw,18px) 'DM Mono',monospace;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;word-break:break-word}
+.plan-entry{border-color:#315968;background:#10212a}
+.plan-target{border-color:#285444;background:#0d1e1b}
+.plan-target strong{color:#75ddb1}
+.plan-stop{border-color:#5a3540;background:#21151d}
+.plan-stop strong{color:#f08a96}
+.pattern-trade-plan>small{display:block;color:var(--muted);font-size:9px;line-height:1.6;overflow-wrap:anywhere}
+.direction-meter-labels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;text-align:center}
+.direction-meter-labels span{min-width:0;font-size:clamp(6px,1.65vw,8px);line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .style-selector{align-items:stretch;flex-direction:column;gap:10px;padding:13px}
+ .style-selector .field{width:100%;min-width:0}
+ .pattern-plan-grid{gap:7px}
+ .plan-level{min-height:68px;padding:10px}
+ .detail-panel{min-width:0}
+ .detail-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+ .detail-row strong{max-width:62%;text-align:right}
+}
