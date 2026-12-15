@@ -95,7 +95,7 @@ Implemented in `src/silent_pattern_ai/pivot_points.py`:
 - Source-candle timestamp provenance and an explicit timezone-aware `as_of` cutoff. A candle closing after `as_of` is rejected.
 - Trade-plan geometry helper selects the two nearest valid target levels and calculates risk/reward, but does not invent or discover entry, stop, or target levels.
 
-Unit tests are in `tests/test_pivot_points.py`. These are formula and geometry tests only; they do not test market effectiveness, multi-timeframe alignment, session construction, or live SILENT CORE data.
+Unit tests are in `tests/test_pivot_points.py`. GitHub Actions run #58 passed: 54 tests passed and Ruff reported all checks passed. These are formula and geometry tests only; they do not test market effectiveness, multi-timeframe alignment, session construction, or live SILENT CORE data.
 
 ### Important integration boundary
 
