@@ -37,3 +37,15 @@ The analysis exposes a weighted gauge: STRONG_SELL, SELL, NEUTRAL, BUY and STRON
 The gauge may move as each new closed candle changes the evidence. It is not a probability, forecast or guarantee. Coverage is reported separately. Missing or short frames reduce coverage and keep overall analysis at WAIT even when the available frames produce a directional reading.
 
 Provider provenance, expected-session coverage, gap counts, freshness and session alignment remain to be implemented with explicit caller-supplied metadata and calendars. No universal interval or staleness threshold is assumed.
+
+## Provider provenance, coverage and freshness
+
+The coverage module adds a caller-supplied provenance contract (provider, optional feed, retrieval timestamp and calendar identifier) and checks candle duration, chronological gaps/overlaps, future closes, freshness and optional explicit session windows. The caller must provide the expected candle interval and maximum age; no exchange calendar, market hours or universal stale threshold is guessed.
+
+The MTF engine accepts optional per-timeframe coverage reports. A non-READY report (including STALE, INCOMPLETE or INVALID) blocks that timeframe from directional alignment and therefore keeps the aggregate at WAIT. Provider, gap count, age, freshness and session-alignment state are exposed per timeframe. Without a report, these fields remain UNASSESSED.
+
+## Institutional and harmonic evidence
+
+The MTF engine accepts PatternEvidence per timeframe. Only CONFIRMED evidence observed by as_of, for the matching symbol and timeframe, is exposed. Developing or future-observed patterns are excluded. Pattern labels remain a separate evidence layer and do not cast extra directional-meter votes, avoiding double-counting correlated detector outputs.
+
+These additions use controlled fixtures. Provider names and calendar identifiers are caller-supplied metadata, not cryptographic provider authentication. Real BiQuote payload semantics and actual SILENT CORE integration remain later bridge gates.
