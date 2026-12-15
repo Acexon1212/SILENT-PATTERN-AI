@@ -296,7 +296,7 @@ function renderPatternMeter(result) {
 }
 
 function renderPatternTradePlan(pattern) {
-  const plan = pattern?.trade_plan;
+  const plan = pattern?.trade_plan || (!pattern ? activeScan?.trade_plan : null);
   const valid = Boolean(plan && plan.status === "CONDITIONAL" &&
     [plan.entry, plan.tp1, plan.tp2, plan.sl].every(value => Number.isFinite(Number(value))));
   setText("pattern-plan-status", valid ? "CONDITIONAL · " + (plan.direction || "DIRECTION") : "WAIT / UNASSESSED");
@@ -436,7 +436,7 @@ async function runPatternScan() {
   activeScan = result;
   latestPatterns = Array.isArray(result.patterns) ? result.patterns : [];
   renderPatternMeter(result);
-  renderPatternTradePlan(latestPatterns[0] || null);
+  renderPatternTradePlan(latestPatterns.find(item => item.trade_plan) || null);
   const stale = result.status === "STALE_DATA";
   setText("scanner-empty-eyebrow", stale ? "STALE ARCHIVE" : "NATIVE DETECTOR RESULT");
   setText("scanner-empty-title", stale ? "Historical findings only." :
