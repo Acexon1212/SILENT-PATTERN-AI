@@ -7,7 +7,6 @@ from silent_pattern_ai.live_scanner import DetectorIssue, LiveScanResult
 from silent_pattern_ai.models import PatternEvidence, PriceLevels, SignalStatus
 from silent_pattern_ai.research_report import build_research_report
 
-
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 
 
