@@ -12,15 +12,30 @@ import inspect
 import logging
 import math
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
 from silent_pattern_ai.supabase_archive import ArchivedCandle, SupabaseArchiveReader
 
+class ArchiveDeliveryKind(StrEnum):
+    INITIAL_SNAPSHOT = "INITIAL_SNAPSHOT"
+    INCREMENTAL = "INCREMENTAL"
+
+
+@dataclass(frozen=True, slots=True)
+class ArchiveDelivery:
+    """Distinguish warm-start history from candles newly archived after startup."""
+
+    kind: ArchiveDeliveryKind
+    candles: tuple[ArchivedCandle, ...]
+
+
 TokenProvider = Callable[[], Awaitable[str]]
 ReaderFactory = Callable[[str], SupabaseArchiveReader]
 ClientFactory = Callable[[str, str], Awaitable[Any]]
-CandleHandler = Callable[[list[ArchivedCandle]], object]
+CandleHandler = Callable[[ArchiveDelivery], object]
 logger = logging.getLogger(__name__)
 
 
@@ -89,6 +104,7 @@ class SupabaseRealtimeArchiveWatcher:
             raise ValueError("Reconnect backoff values must be finite, positive and ordered.")
 
         cursor: tuple[datetime, str] | None = None
+        initial_snapshot_loaded = False
         backoff = initial_backoff
         topic = f"user:{self.user_id}:market-candles"
 
@@ -121,8 +137,13 @@ class SupabaseRealtimeArchiveWatcher:
                 channel.on_broadcast("candles_archived", on_broadcast)
                 await channel.subscribe(on_subscribe)
 
-                cursor = await self._drain_archive(
-                    normalized_symbol, normalized_timeframe, cursor, on_candles, access_token
+                cursor, initial_snapshot_loaded = await self._drain_archive(
+                    normalized_symbol,
+                    normalized_timeframe,
+                    cursor,
+                    initial_snapshot_loaded,
+                    on_candles,
+                    access_token,
                 )
                 backoff = initial_backoff
 
@@ -140,8 +161,13 @@ class SupabaseRealtimeArchiveWatcher:
                     # Refresh the JWT before both Realtime and REST operations.
                     access_token = await self._get_access_token()
                     client.realtime.set_auth(access_token)
-                    cursor = await self._drain_archive(
-                        normalized_symbol, normalized_timeframe, cursor, on_candles, access_token
+                    cursor, initial_snapshot_loaded = await self._drain_archive(
+                        normalized_symbol,
+                        normalized_timeframe,
+                        cursor,
+                        initial_snapshot_loaded,
+                        on_candles,
+                        access_token,
                     )
             except Exception:  # Reconnect boundary for SDK/network failures
                 if stop_event.is_set():
@@ -175,19 +201,25 @@ class SupabaseRealtimeArchiveWatcher:
         symbol: str,
         timeframe: str,
         cursor: tuple[datetime, str] | None,
+        initial_snapshot_loaded: bool,
         on_candles: CandleHandler,
         access_token: str,
-    ) -> tuple[datetime, str] | None:
-        """Deliver a bounded initial snapshot, then every later archived page."""
+    ) -> tuple[tuple[datetime, str] | None, bool]:
+        """Seed a warm-start snapshot, then deliver every later archived page."""
         reader = self.reader_factory(access_token)
-        if cursor is None:
+        if not initial_snapshot_loaded:
             batch = await asyncio.to_thread(
                 reader.fetch_closed_candles, symbol, timeframe, limit=500
             )
-            if batch:
-                await self._deliver(on_candles, batch)
-                cursor = (batch[-1].candle.opened_at, batch[-1].idempotency_key)
-            return cursor
+            await self._deliver(
+                on_candles, ArchiveDelivery(ArchiveDeliveryKind.INITIAL_SNAPSHOT, tuple(batch))
+            )
+            cursor = (
+                (batch[-1].candle.opened_at, batch[-1].idempotency_key)
+                if batch
+                else (datetime(1970, 1, 1, tzinfo=UTC), "")
+            )
+            initial_snapshot_loaded = True
 
         while True:
             batch = await asyncio.to_thread(
@@ -200,20 +232,22 @@ class SupabaseRealtimeArchiveWatcher:
             )
             if not batch:
                 break
-            await self._deliver(on_candles, batch)
+            await self._deliver(
+                on_candles, ArchiveDelivery(ArchiveDeliveryKind.INCREMENTAL, tuple(batch))
+            )
             next_cursor = (batch[-1].candle.opened_at, batch[-1].idempotency_key)
             if next_cursor <= cursor:
                 raise SupabaseRealtimeError("Archive cursor did not advance; refusing an infinite loop.")
             cursor = next_cursor
             if len(batch) < 1000:
                 break
-        return cursor
+        return cursor, initial_snapshot_loaded
 
     @staticmethod
     async def _deliver(
         handler: CandleHandler,
-        candles: list[ArchivedCandle],
+        delivery: ArchiveDelivery,
     ) -> None:
-        result = handler(candles)
+        result = handler(delivery)
         if inspect.isawaitable(result):
             await result
