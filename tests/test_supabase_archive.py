@@ -83,7 +83,7 @@ def test_reads_only_confirmed_owner_scoped_series_and_sorts_chronologically():
     assert query["symbol"] == ["eq.BTCUSD"]
     assert query["timeframe"] == ["eq.5m"]
     assert query["close_evidence"] == ["eq.PROVIDER_ISOPEN_FALSE"]
-    assert query["order"] == ["opened_at.desc"]
+    assert query["order"] == ["opened_at.desc,idempotency_key.desc"]
     assert query["limit"] == ["250"]
     assert [item.candle.opened_at.minute for item in candles] == [5, 10]
     assert candles[1].candle.volume == 0
@@ -159,7 +159,7 @@ def test_cursor_query_fetches_only_newer_candles_in_ascending_order():
 
     query = parse_qs(urlparse(captured["request"].full_url).query)
     assert query["opened_at"] == ["gt.2026-12-15T20:05:00+00:00"]
-    assert query["order"] == ["opened_at.asc"]
+    assert query["order"] == ["opened_at.asc,idempotency_key.asc"]
     assert len(candles) == 1
     assert candles[0].candle.opened_at == datetime(2026, 12, 15, 20, 10, tzinfo=UTC)
 
@@ -170,3 +170,22 @@ def test_cursor_must_be_timezone_aware():
     reader, _ = reader_for([])
     with pytest.raises(ValueError, match="timezone-aware"):
         reader.fetch_closed_candles("BTCUSD", "5m", after=datetime(2026, 12, 15, 20, 5))
+
+
+def test_composite_cursor_includes_other_rows_at_the_same_open_time():
+    from datetime import UTC, datetime
+
+    after = datetime(2026, 12, 15, 20, 5, tzinfo=UTC)
+    key = "BiQuote|BTCUSD|5m|2026-12-15T20:05:00Z"
+    reader, captured = reader_for([row("2026-12-15T20:10:00Z")])
+    reader.fetch_closed_candles(
+        "BTCUSD", "5m", after=after, after_idempotency_key=key, limit=1000
+    )
+
+    query = parse_qs(urlparse(captured["request"].full_url).query)
+    assert query["or"] == [
+        "(opened_at.gt.2026-12-15T20:05:00+00:00,"
+        "and(opened_at.eq.2026-12-15T20:05:00+00:00,"
+        "idempotency_key.gt.BiQuote|BTCUSD|5m|2026-12-15T20:05:00Z))"
+    ]
+    assert query["order"] == ["opened_at.asc,idempotency_key.asc"]
