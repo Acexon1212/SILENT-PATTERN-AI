@@ -5,7 +5,10 @@ from datetime import UTC, datetime
 
 from silent_pattern_ai.models import Candle
 from silent_pattern_ai.supabase_archive import ArchivedCandle
-from silent_pattern_ai.supabase_realtime import SupabaseRealtimeArchiveWatcher
+from silent_pattern_ai.supabase_realtime import (
+    ArchiveDeliveryKind,
+    SupabaseRealtimeArchiveWatcher,
+)
 
 
 def archived(minute: int) -> ArchivedCandle:
@@ -35,14 +38,21 @@ def archived(minute: int) -> ArchivedCandle:
 
 
 class FakeReader:
-    def __init__(self):
+    def __init__(self, *, initial_empty=False):
         self.calls = []
+        self.initial_empty = initial_empty
 
     def fetch_closed_candles(
         self, symbol, timeframe, *, limit=500, after=None, after_idempotency_key=None
     ):
         self.calls.append((symbol, timeframe, limit, after, after_idempotency_key))
         if after is None:
+            return [] if self.initial_empty else [archived(0)]
+        if (
+            after == datetime(1970, 1, 1, tzinfo=UTC)
+            and after_idempotency_key == ""
+            and self.initial_empty
+        ):
             return [archived(0)]
         if (
             after == archived(0).candle.opened_at
@@ -110,9 +120,9 @@ def test_private_realtime_hint_triggers_incremental_archive_recovery():
         async def token_provider():
             return "fresh-user-jwt"
 
-        def handler(batch):
-            delivered.append(batch)
-            if len(delivered) == 1:
+        def handler(delivery):
+            delivered.append(delivery)
+            if delivery.kind == ArchiveDeliveryKind.INITIAL_SNAPSHOT:
                 asyncio.get_running_loop().call_soon(channel.callback, {"payload": {}})
             else:
                 stop.set()
@@ -137,8 +147,10 @@ def test_private_realtime_hint_triggers_incremental_archive_recovery():
         assert client.closed is True
         assert client.realtime.tokens == ["fresh-user-jwt", "fresh-user-jwt"]
         assert len(delivered) == 2
-        assert delivered[0][0].candle.opened_at == archived(0).candle.opened_at
-        assert delivered[1][0].candle.opened_at == archived(5).candle.opened_at
+        assert delivered[0].kind == ArchiveDeliveryKind.INITIAL_SNAPSHOT
+        assert delivered[1].kind == ArchiveDeliveryKind.INCREMENTAL
+        assert delivered[0].candles[0].candle.opened_at == archived(0).candle.opened_at
+        assert delivered[1].candles[0].candle.opened_at == archived(5).candle.opened_at
         assert reader.calls[0][2:] == (500, None, None)
         assert reader.calls[1][2:] == (
             1000,
@@ -185,9 +197,9 @@ def test_reconnect_resumes_from_last_delivered_candle_cursor():
             token_calls += 1
             return f"fresh-user-jwt-{token_calls}"
 
-        def handler(batch):
-            delivered.append(batch)
-            if len(delivered) == 1:
+        def handler(delivery):
+            delivered.append(delivery)
+            if delivery.kind == ArchiveDeliveryKind.INITIAL_SNAPSHOT:
                 first_channel.status_callback("CHANNEL_ERROR", "simulated disconnect")
             else:
                 stop.set()
@@ -214,8 +226,10 @@ def test_reconnect_resumes_from_last_delivered_candle_cursor():
         )
 
         assert len(delivered) == 2
-        assert delivered[0][0].candle.opened_at == archived(0).candle.opened_at
-        assert delivered[1][0].candle.opened_at == archived(5).candle.opened_at
+        assert delivered[0].kind == ArchiveDeliveryKind.INITIAL_SNAPSHOT
+        assert delivered[1].kind == ArchiveDeliveryKind.INCREMENTAL
+        assert delivered[0].candles[0].candle.opened_at == archived(0).candle.opened_at
+        assert delivered[1].candles[0].candle.opened_at == archived(5).candle.opened_at
         assert first_channel.unsubscribed and second_channel.unsubscribed
         assert first_client.closed and second_client.closed
         assert token_calls == 2
@@ -223,5 +237,43 @@ def test_reconnect_resumes_from_last_delivered_candle_cursor():
             archived(0).candle.opened_at,
             archived(0).idempotency_key,
         )
+
+    asyncio.run(scenario())
+
+
+def test_empty_initial_archive_does_not_misclassify_first_live_candle_as_seed():
+    async def scenario():
+        stop = asyncio.Event()
+        reader = FakeReader(initial_empty=True)
+        channel = FakeChannel("", {})
+        client = FakeClient(channel)
+        delivered = []
+
+        async def token_provider():
+            return "fresh-user-jwt"
+
+        def handler(delivery):
+            delivered.append(delivery)
+            if delivery.kind == ArchiveDeliveryKind.INCREMENTAL:
+                stop.set()
+
+        async def client_factory(_url, _key):
+            return client
+
+        watcher = SupabaseRealtimeArchiveWatcher(
+            project_url="https://example.supabase.co",
+            publishable_key="sb_publishable_test",
+            user_id="verified-user-id",
+            token_provider=token_provider,
+            reader_factory=lambda _token: reader,
+            client_factory=client_factory,
+        )
+        await watcher.watch("BTCUSD", "5m", handler, stop, poll_interval=5)
+
+        assert delivered[0].kind == ArchiveDeliveryKind.INITIAL_SNAPSHOT
+        assert delivered[0].candles == ()
+        assert delivered[1].kind == ArchiveDeliveryKind.INCREMENTAL
+        assert delivered[1].candles[0].candle.opened_at == archived(0).candle.opened_at
+        assert reader.calls[1][3:] == (datetime(1970, 1, 1, tzinfo=UTC), "")
 
     asyncio.run(scenario())
