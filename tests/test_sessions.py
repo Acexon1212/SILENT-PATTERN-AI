@@ -315,3 +315,21 @@ def test_period_aggregation_rejects_mismatched_source_session() -> None:
             as_of=start + timedelta(days=1),
             target_timeframe="1w",
         )
+
+
+def test_session_aggregation_keeps_missing_volume_missing_and_sums_tick_counts():
+    from dataclasses import replace
+
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    bars = [
+        replace(candle, volume=None, tick_volume=7, volume_source="BiQuote")
+        for candle in session_bars(start)
+    ]
+    result = aggregate_completed_session(
+        bars, session_open=start, session_close=start + timedelta(hours=3),
+        as_of=start + timedelta(hours=3), target_timeframe="session",
+        expected_source_interval=timedelta(hours=1),
+    )
+    assert result.volume is None
+    assert result.tick_volume == 21
+    assert result.volume_source == "BiQuote"
