@@ -6,9 +6,9 @@ strategy backtest record is supplied and passes the minimum acceptance gates.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from math import isfinite
-from typing import Mapping, Sequence
 
 
 @dataclass(frozen=True, slots=True)
