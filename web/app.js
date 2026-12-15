@@ -166,7 +166,15 @@ async function loadCandles(symbol, timeframe) {
     chartEmpty.querySelector("small").textContent = rows.length ? "OHLC history is ready for pattern overlays." : "Choose another available instrument or timeframe.";
     chartEmpty.style.display = rows.length ? "none" : "flex";
   }
-  if (rows.length) await runPatternScan();
+  if (rows.length) {
+    try { await runPatternScan(); }
+    catch (error) {
+      setText("scanner-empty-eyebrow", "SCAN UNAVAILABLE");
+      setText("scanner-empty-title", "Detector service unavailable.");
+      setText("scanner-empty-copy", error?.message || "The API may be waking from its free-tier sleep.");
+      if (authMessage) authMessage.textContent = "Archive connected; pattern scan unavailable: " + (error?.message || "Unknown error");
+    }
+  }
   return rows;
 }
 
@@ -327,6 +335,7 @@ async function runPatternScan() {
   const empty = document.querySelector("#page-scanner .empty-state");
   if (empty) empty.style.display = latestPatterns.length ? "none" : "";
   renderPatternRows();
+  if (latestCandles.length && activeSeries) renderCandles(latestCandles, activeSeries.symbol, activeSeries.timeframe);
   return result;
 }
 
@@ -463,7 +472,7 @@ familyButtons.forEach(button => button.addEventListener("click", () => {
   familyButtons.forEach(item => item.classList.toggle("selected", item === button));
   renderPatternRows();
 }));
-[instrumentFilter, timeframeFilter, byId("state-filter")].filter(Boolean).forEach(control => {
+[instrumentFilter, timeframeFilter].filter(Boolean).forEach(control => {
   control.addEventListener("change", () => chooseSeries().catch(error => {
     authMessage.textContent = "Could not load selected series: " + (error?.message || "Unknown error");
   }));
