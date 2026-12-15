@@ -1,8 +1,10 @@
-from fastapi.testclient import TestClient
+from importlib import import_module
+from pathlib import Path
+import sys
 
-from api.main import app, timeframe_seconds
-
-client = TestClient(app)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
+api_main = import_module("main")
+client = api_main.TestClient(api_main.app)
 
 
 def test_health_endpoint_reports_service_identity():
@@ -20,6 +22,6 @@ def test_scan_requires_authenticated_supabase_session():
 
 
 def test_timeframe_staleness_windows_are_explicit():
-    assert timeframe_seconds("15m") == 900
-    assert timeframe_seconds("4h") == 14400
-    assert timeframe_seconds("1d") == 86400
+    assert api_main.timeframe_seconds("15m") == 900
+    assert api_main.timeframe_seconds("4h") == 14400
+    assert api_main.timeframe_seconds("1d") == 86400
