@@ -75,15 +75,21 @@ function safeNumber(value) {
 }
 
 async function fetchSeriesIndex() {
-  const { data, error } = await supabase
-    .from("market_candles")
-    .select("symbol,timeframe,closed_at,provider,feed")
-    .order("closed_at", { ascending: false })
-    .limit(1000);
-  if (error) throw error;
+  const pageSize = 1000;
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("market_candles")
+      .select("symbol,timeframe,closed_at,provider,feed")
+      .order("closed_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
   const seen = new Set();
   seriesIndex = [];
-  for (const row of data || []) {
+  for (const row of rows) {
     if (!row || typeof row.symbol !== "string" || typeof row.timeframe !== "string") continue;
     const key = row.symbol + "|" + row.timeframe;
     if (seen.has(key)) continue;
@@ -96,22 +102,26 @@ async function fetchSeriesIndex() {
 }
 
 function renderSeriesChoices() {
-  const symbols = [...new Set(seriesIndex.map(item => item.symbol))];
+  const symbols = [...new Set(seriesIndex.map(item => item.symbol))].sort();
   if (instrumentFilter) {
-    let list = byId("instrument-options");
-    if (!list) {
-      list = document.createElement("datalist");
-      list.id = "instrument-options";
-      instrumentFilter.setAttribute("list", list.id);
-      instrumentFilter.insertAdjacentElement("afterend", list);
-    }
-    list.replaceChildren(...symbols.map(symbol => {
+    const previous = instrumentFilter.value;
+    instrumentFilter.replaceChildren(...symbols.map(symbol => {
       const option = document.createElement("option");
       option.value = symbol;
+      option.textContent = symbol;
       return option;
     }));
+    if (symbols.includes(previous)) instrumentFilter.value = previous;
+    else if (symbols.length) instrumentFilter.value = symbols[0];
+    else {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "No CORE markets available";
+      instrumentFilter.appendChild(option);
+    }
   }
-  const availableTimeframes = [...new Set(seriesIndex.filter(item => !instrumentFilter?.value || item.symbol === instrumentFilter.value.toUpperCase()).map(item => item.timeframe))];
+  const symbol = instrumentFilter?.value || "";
+  const availableTimeframes = [...new Set(seriesIndex.filter(item => !symbol || item.symbol === symbol).map(item => item.timeframe))];
   if (timeframeFilter && availableTimeframes.length) {
     const current = timeframeFilter.value;
     const choices = ["all", ...availableTimeframes];
@@ -124,7 +134,6 @@ function renderSeriesChoices() {
     timeframeFilter.value = choices.includes(current) ? current : availableTimeframes[0];
   }
 }
-
 async function loadCandles(symbol, timeframe) {
   if (!currentUserId) throw new Error("Sign in before reading the archive.");
   const { data, error } = await supabase
