@@ -96,7 +96,7 @@ def test_future_or_stale_candle_signal_is_rejected():
     def strategy(history, candle, position):
         if len(history) == 1:
             return StrategySignal("bad", "test", "1", candle.symbol, candle.timeframe,
-                                  candle.closed_at, candle.closed_at + timedelta(seconds=1), 1)
+                                  candle.closed_at, candle.closed_at - timedelta(seconds=1), 1)
         return None
     with pytest.raises(ValueError, match="current closed candle"):
         run_event_driven_backtest(bars, strategy, initial_cash=1_000)
