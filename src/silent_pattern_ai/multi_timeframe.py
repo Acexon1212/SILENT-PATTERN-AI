@@ -133,9 +133,26 @@ def analyze_multi_timeframe(
             continue
         bias = result.regime if result.regime in ("BULLISH", "BEARISH") else "NEUTRAL"
         last_break = result.breaks[-1].direction if result.breaks else None
+        patterns = normalized_patterns.get(timeframe, ())
+        confirmed = tuple(dict.fromkeys(
+            item.pattern_name for item in patterns
+            if item.status == SignalStatus.CONFIRMED
+            and item.symbol == symbol
+            and item.timeframe.strip().lower() == timeframe
+            and item.observed_at.tzinfo is not None
+            and item.observed_at.utcoffset() is not None
+            and item.observed_at <= as_of
+        ))
         evidence.append(TimeframeEvidence(
             timeframe, "READY", bias, latest, len(candles), result.regime,
             last_break, result.limitations,
+            provider=coverage.provider if coverage else None,
+            coverage_status=coverage.status if coverage else "UNASSESSED",
+            gap_count=coverage.gap_count if coverage else 0,
+            freshness=coverage.freshness if coverage else "UNASSESSED",
+            age_seconds=coverage.age_seconds if coverage else None,
+            session_alignment=coverage.session_alignment if coverage else "UNASSESSED",
+            confirmed_patterns=confirmed,
         ))
 
     meter = build_directional_meter(
