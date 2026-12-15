@@ -197,3 +197,62 @@ def test_demark_bullish_and_bearish_open_close_branches() -> None:
     assert bearish.pp == pytest.approx(96.25)
     assert bearish.r1 == pytest.approx(102.5)
     assert bearish.s1 == pytest.approx(82.5)
+
+
+def test_non_symmetric_classic_and_woodie_fixtures() -> None:
+    candle = source_candle(open_price=90, high=120, low=80, close=110)
+    as_of = datetime(2026, 1, 2, tzinfo=UTC)
+    classic = calculate_pivot_levels(candle, as_of=as_of, method=PivotMethod.CLASSIC)
+    assert classic.pp == pytest.approx(310 / 3)
+    assert classic.r1 == pytest.approx(380 / 3)
+    assert classic.s1 == pytest.approx(260 / 3)
+    assert classic.r2 == pytest.approx(430 / 3)
+    assert classic.s2 == pytest.approx(190 / 3)
+    assert classic.r3 == pytest.approx(500 / 3)
+    assert classic.s3 == pytest.approx(140 / 3)
+
+    woodie = calculate_pivot_levels(candle, as_of=as_of, method=PivotMethod.WOODIE)
+    assert woodie.pp == pytest.approx(105)
+    assert woodie.r1 == pytest.approx(130)
+    assert woodie.s1 == pytest.approx(90)
+    assert woodie.r2 == pytest.approx(145)
+    assert woodie.s2 == pytest.approx(65)
+    assert woodie.r3 == pytest.approx(160)
+    assert woodie.s3 == pytest.approx(50)
+
+
+def test_non_symmetric_fibonacci_and_camarilla_fixtures() -> None:
+    candle = source_candle(open_price=90, high=120, low=80, close=110)
+    as_of = datetime(2026, 1, 2, tzinfo=UTC)
+    fib = calculate_pivot_levels(candle, as_of=as_of, method=PivotMethod.FIBONACCI)
+    pp = 310 / 3
+    span = 40
+    assert fib.pp == pytest.approx(pp)
+    assert fib.r1 == pytest.approx(pp + 0.382 * span)
+    assert fib.r2 == pytest.approx(pp + 0.618 * span)
+    assert fib.r3 == pytest.approx(pp + span)
+    assert fib.s1 == pytest.approx(pp - 0.382 * span)
+    assert fib.s2 == pytest.approx(pp - 0.618 * span)
+    assert fib.s3 == pytest.approx(pp - span)
+
+    cam = calculate_pivot_levels(candle, as_of=as_of, method=PivotMethod.CAMARILLA)
+    assert cam.pp == pytest.approx(pp)
+    assert cam.r1 == pytest.approx(110 + 40 * (1.0833 / 12))
+    assert cam.r2 == pytest.approx(110 + 40 * (1.1666 / 12))
+    assert cam.r3 == pytest.approx(110 + 40 * (1.25 / 12))
+    assert cam.r4 == pytest.approx(110 + 40 * (1.5 / 12))
+    assert cam.s1 == pytest.approx(110 - 40 * (1.0833 / 12))
+    assert cam.s2 == pytest.approx(110 - 40 * (1.1666 / 12))
+    assert cam.s3 == pytest.approx(110 - 40 * (1.25 / 12))
+    assert cam.s4 == pytest.approx(110 - 40 * (1.5 / 12))
+
+
+def test_demark_equal_open_close_branch() -> None:
+    levels = calculate_pivot_levels(
+        source_candle(open_price=110, high=120, low=80, close=110),
+        as_of=datetime(2026, 1, 2, tzinfo=UTC),
+        method=PivotMethod.DEMARK,
+    )
+    assert levels.pp == pytest.approx(105)
+    assert levels.r1 == pytest.approx(130)
+    assert levels.s1 == pytest.approx(90)
