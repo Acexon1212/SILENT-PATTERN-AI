@@ -315,3 +315,10 @@ See `docs/LIVE_SCANNER.md` and `docs/SUPABASE_REALTIME_WATCHER.md`.
 - Complete a real account sign-in and confirm a closed BiQuote candle is inserted into the authenticated user's archive.
 - Run the Python watcher against that same verified user session and confirm private Broadcast delivery, token refresh, reconnect and cursor catch-up with real messages.
 - Validate live close flags, provider volume semantics, feed cadence and archive coverage before describing the scanner as live-verified.
+
+
+## Checkpoint 12 — risk management (initial contract implemented; CI pending)
+
+Added `src/silent_pattern_ai/risk.py`, `tests/test_risk.py` and `docs/CHECKPOINT_12_RISK.md`. The risk evaluator defaults to 1% equity risk per trade, 2% maximum session drawdown, 100% maximum portfolio exposure (no leverage), and a three-consecutive-loss lock. Position size requires explicit entry/stop prices, includes configured round-trip fee/spread/slippage estimates, rounds down to the caller's quantity step, and rejects missing/invalid stop evidence. The caller must supply current/session-start equity, exposure, consecutive-loss count, and a matching session identifier; no timezone or session calendar is guessed.
+
+This is a standalone deterministic risk gate and is not yet wired into the event-driven simulator callback. It does not infer closed-trade outcomes or reset sessions. Controlled unit tests are software checks only. No genuine historical market data, strategy backtest, predictive accuracy or profitability claim is involved. Broker execution remains disabled.
