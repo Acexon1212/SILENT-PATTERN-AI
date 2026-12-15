@@ -1,13 +1,13 @@
 # Integration status
 
-No third-party candidate has been copied into the codebase or enabled as a detector. The first detector is a native, independently implemented two-candle engulfing recognizer; it is not an integration of any registered external candidate.
+The native two-candle body-engulfing detector remains available as an independent baseline. A first optional third-party adapter now wraps TA-Lib's `CDLENGULFING` function. The upstream implementation is called through its Python package; upstream source code has not been copied into this repository.
 
 | Candidate | Source/licence audit | Causal/repaint audit | Independent performance validation | Integration |
 |---|---|---|---|---|
-| TA-Lib | Initial triage only | Pending | Pending | Not integrated |
+| TA-Lib | Core and Python wrapper BSD licences inspected; CDLENGULFING source inspected | Function uses current and preceding candle bodies; adapter accepts only closed context; real parity/replay pending | Not performed | Optional CDLENGULFING adapter added; runtime verification pending |
 | OHLC Candlestick Patterns | Initial triage only | Pending | Pending | Not integrated |
 | TrendLib | Licence discrepancy to resolve | Pending | Pending | Not integrated |
-| yfinance-ta-patterns | Initial triage only | Pending | Pending | Not integrated |
+| yfinance-ta-patterns | README and MIT licence observed; includes strategy backtesting/ranking features | Pending | Pending | Not integrated; backtesting features excluded from current scope |
 | stock-pattern | GPL-3.0 noted | Pending | Pending | Not integrated |
 | pt-lib | GPL-3.0 noted | Pending | Pending | Not integrated |
 | TradingPatternScanner | Synthetic-data claim only | Pending | Real-market validation required | Not integrated |
@@ -21,10 +21,13 @@ No third-party candidate has been copied into the codebase or enabled as a detec
 | Daru Quant Research Framework | Apache-2.0 observed in prior initial review | Audit framework internals pending | Pending | Not integrated |
 | Event-Driven Backtester | MIT observed in prior initial review | Audit execution assumptions pending | Negative OOS claim needs reproduction | Not integrated |
 
-## Native detector
+## Detector status
 
-| Detector | Implementation tests | Genuine-market replay | Profitability validation |
-|---|---|---|---|
-| Two-candle body engulfing | Passing | Harness implemented; dataset replay pending | Not performed |
+| Detector | Adapter tests | Upstream runtime/parity | Genuine-market replay | Profitability validation |
+|---|---|---|---|---|
+| Native two-candle body engulfing | Passing in prior CI | Not applicable | Dataset replay pending | Not performed |
+| TA-Lib CDLENGULFING | Added; CI pending | Pending optional dependency install and parity tests | Pending | Not performed |
 
-Status labels are deliberately conservative. Prior initial research is not a substitute for a current, source-level audit.
+The TA-Lib adapter is optional: install with `pip install -e ".[talib,dev]"`. The core package does not gain a mandatory native dependency.
+
+Status labels remain conservative. Unit tests with controlled/fake outputs do not establish real-market detection quality or profitability.
