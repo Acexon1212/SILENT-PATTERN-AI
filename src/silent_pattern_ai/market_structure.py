@@ -103,15 +103,16 @@ def _validate(candles: Sequence[Candle], as_of: datetime) -> None:
             raise ValueError("candles must be strictly chronological")
         if previous_close is not None and candle.opened_at < previous_close:
             raise ValueError("candles must not overlap")
-        values = (candle.open, candle.high, candle.low, candle.close, candle.volume)
+        values = (candle.open, candle.high, candle.low, candle.close)
         if not all(math.isfinite(value) for value in values):
-            raise ValueError("OHLCV values must be finite")
+            raise ValueError("OHLC values must be finite")
+        for label, volume in (("volume", candle.volume), ("tick volume", candle.tick_volume)):
+            if volume is not None and (not math.isfinite(volume) or volume < 0):
+                raise ValueError(f"{label} must be finite and non-negative when supplied")
         if candle.low > min(candle.open, candle.close) or candle.high < max(
             candle.open, candle.close
         ) or candle.low > candle.high:
             raise ValueError("inconsistent OHLC values")
-        if candle.volume < 0:
-            raise ValueError("volume must be non-negative")
         previous_open, previous_close = candle.opened_at, candle.closed_at
 
 
