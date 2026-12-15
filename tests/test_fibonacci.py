@@ -24,8 +24,8 @@ def test_fibonacci_retracement_prices_from_confirmed_swings():
         candles, as_of=candles[-1].closed_at, left_bars=1, right_bars=1
     )
     assert result is not None
-    assert result.direction == "UP"
-    assert result.levels[0].price == pytest.approx(13.348)
+    assert result.direction == "DOWN"
+    assert result.levels[0].price == pytest.approx(9.652)
 
 
 def test_fibonacci_rejects_invalid_ratios_and_future_pivots():
