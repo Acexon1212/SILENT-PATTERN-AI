@@ -10,7 +10,7 @@
 | 6 | Native engulfing detector and optional TA-Lib adapter | IMPLEMENTED — verify latest CI and runtime parity |
 | 7 | Chronological detector replay | IMPLEMENTED — genuine-market dataset replay pending |
 | 8 | Inspect SILENT CORE live-feed/API and define read-only integration | RESEARCH COMPLETE — bridge implementation pending |
-| 9 | Normalize SILENT CORE candle events and persist traceable candle history | PENDING |
+| 9 | Normalize SILENT CORE candle events and persist traceable candle history | IN PROGRESS — explicit closed-bar archive, owner-scoped Supabase table/RLS and Python REST reader implemented; Auth/Realtime settings and live consumer recovery pending |
 | 10 | Strategy backtesting engine contract and execution semantics | PENDING — after data contract |
 | 11 | Minimal event-driven backtesting vertical slice | PENDING |
 | 12 | Cost-aware accounting, portfolio and risk metrics | PENDING |
@@ -239,3 +239,33 @@ Added `src/silent_pattern_ai/trade_plan.py` and `tests/test_trade_plan.py`. The 
 The generator validates that every supplied level is finite, positive, confirmed, observed no later than `as_of`, and belongs to the same symbol as the MTF analysis. It also rejects an invalid/naive analysis cutoff timestamp. It delegates geometric validation and nearest-two-target selection to the existing pivot-point trade-plan helper. A plan is QUALIFIED only when stop geometry is valid and two supplied targets meet the configured minimum reward/risk. Otherwise it returns WAIT with reasons and no fabricated prices.
 
 Tests cover long and short plans, mixed/incomplete MTF rejection, insufficient reward/risk, unconfirmed/future price evidence and missing levels. This is a plan-assembly contract, not a live signal feed: actual confirmed entry/stop/target proposals must be supplied by upstream detectors and SILENT CORE integration. No position sizing, order placement, probability or profitability claim is included.
+
+
+## Checkpoint 9 — SILENT CORE authenticated candle archive (partial implementation, 2026-12-15)
+
+### SILENT CORE producer
+- The candle quality normalizer now preserves optional provider `volume`, separate `tickVolume`, `volumeType` and explicit `isClosed` metadata. Missing values remain missing.
+- The history fallback signature includes volume type, tick count and finality, so an unchanged OHLC bar is still emitted when its provider close flag changes.
+- `src/feeds/candle-archive.ts` creates a normalized event only when BiQuote explicitly reports `isClosed === true` (mapped from `isOpen === false`). It records stable idempotency, OHLC, timestamps, nullable provider volume, separate tick count and source metadata.
+- `MultiProviderFeed` exposes an optional batch archive sink for confirmed live bars and explicit closed-history requests.
+- SILENT CORE uses the pinned `@supabase/supabase-js@2.120.0` client with PKCE email/password Auth, publishable key and a private per-user Realtime channel. No service-role key is present in the frontend.
+- The account panel supports sign-in, account creation and sign-out. After sign-in it requests up to 500 explicitly closed candles for the selected symbol/timeframe and archives live closed-bar events.
+- Supabase migrations `20261215194111` and `20261215194127` create the archive table, owner-scoped RLS policies and private Realtime message policies, then revoke default table grants from anon/authenticated and grant authenticated only SELECT/INSERT.
+- Database checks confirm RLS is enabled, anon has no table privileges, authenticated has only SELECT/INSERT, and a transaction-level test can insert/read its own row while a different simulated user sees zero rows. Test rows were rolled back.
+- SILENT CORE GitHub Actions run #396 passed: 84 tests, TypeScript check and production build. GitHub Pages deployment run #252 succeeded.
+
+### SILENT-PATTERN-AI consumer
+- Added `src/silent_pattern_ai/supabase_archive.py`, a standard-library REST reader requiring the publishable key plus a current authenticated user JWT.
+- It queries only the requested symbol/timeframe and explicit close evidence, maps rows to the existing `Candle` model, preserves provider/feed/observed-at/idempotency provenance, sorts chronologically and rejects malformed data.
+- Added controlled unit tests. These validate reader mechanics only, not market performance.
+
+### Remaining acceptance work
+- In Supabase Dashboard, set the GitHub Pages site URL and redirect allowlist documented in `SILENT-CORE-/docs/SUPABASE_SETUP.md`.
+- Disable **Realtime → Allow public access** before relying on private-channel isolation. The dashboard setting is not readable/writable through the connected project tools, so it remains a manual verification item.
+- Enable leaked-password protection; the current Supabase security scan reports it disabled.
+- Complete an actual sign-up/confirmation/sign-in on the deployed app, verify a candle is persisted through the browser client, and verify a second account cannot read it.
+- Add a private Realtime subscriber in the SILENT-PATTERN-AI consumer, then implement reconnect/gap recovery from the durable archive.
+- Verify live BiQuote close-flag and volume semantics on real supported instruments. Caller-provided provider metadata is provenance, not cryptographic proof.
+- Do not claim complete live integration or market effectiveness until these checks pass.
+
+The archive is research-only. It does not place orders, and this work is not strategy backtesting or detector-performance evidence.
