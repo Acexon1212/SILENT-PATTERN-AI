@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from silent_pattern_ai.models import Candle
+from silent_pattern_ai.pivot_points import calculate_pivot_levels
 from silent_pattern_ai.sessions import aggregate_completed_session
 
 
@@ -125,3 +126,23 @@ def test_explicit_timezone_boundaries_handle_dst_offset_change() -> None:
     )
     assert result.closed_at == end
     assert result.volume == 3
+
+
+
+def test_completed_session_can_feed_causal_pivot_calculation() -> None:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    session = aggregate_completed_session(
+        session_bars(start),
+        session_open=start,
+        session_close=start + timedelta(hours=3),
+        as_of=start + timedelta(hours=3),
+        target_timeframe="1d",
+        expected_source_interval=timedelta(hours=1),
+    )
+    levels = calculate_pivot_levels(
+        session,
+        as_of=start + timedelta(days=1),
+    )
+    assert levels.source_timeframe == "1d"
+    assert levels.source_closed_at == start + timedelta(hours=3)
+    assert levels.pp == pytest.approx((103 + 99 + 103) / 3)
