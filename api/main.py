@@ -241,6 +241,46 @@ def scan_patterns(
                 "confirmed_at": evidence.observed_at.isoformat(),
                 "detector_id": evidence.detector_id,
             })
+        for gap in detect_fair_value_gaps(frame_candles, as_of=frame_candles[-1].closed_at):
+            frame_hits.append({
+                "type": "FAIR_VALUE_GAP",
+                "name": gap.direction.replace("_", " ") + " FVG",
+                "direction": gap.direction,
+                "status": gap.status,
+                "confirmed_at": gap.confirmed_at.isoformat(),
+                "detector_id": "native.institutional.fvg",
+            })
+        for block in detect_order_blocks(frame_candles, as_of=frame_candles[-1].closed_at):
+            frame_hits.append({
+                "type": "ORDER_BLOCK",
+                "name": block.direction.replace("_", " ") + " Order Block",
+                "direction": block.direction,
+                "status": block.status,
+                "confirmed_at": block.confirmed_at.isoformat(),
+                "detector_id": "native.institutional.order-block",
+            })
+        frame_structure = structures_by_timeframe.get(frame)
+        if frame_structure is not None:
+            for event in frame_structure.breaks:
+                frame_hits.append({
+                    "type": "STRUCTURE_BREAK",
+                    "name": event.kind,
+                    "direction": event.direction,
+                    "status": "CONFIRMED",
+                    "confirmed_at": event.occurred_at.isoformat(),
+                    "detector_id": "native.market-structure",
+                })
+            for harmonic in detect_harmonic_patterns(
+                frame_structure.swings, as_of=frame_candles[-1].closed_at
+            ):
+                frame_hits.append({
+                    "type": "HARMONIC",
+                    "name": harmonic.name,
+                    "direction": harmonic.direction,
+                    "status": "CONFIRMED",
+                    "confirmed_at": harmonic.confirmed_at.isoformat(),
+                    "detector_id": "native.harmonic." + harmonic.name.lower(),
+                })
         timeframe_patterns[frame] = frame_hits
 
     for event in structure.breaks:
