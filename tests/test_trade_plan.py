@@ -1,7 +1,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-import silent_pattern_ai.multi_timeframe as mtf
+from silent_pattern_ai import multi_timeframe as mtf
 from silent_pattern_ai.models import Candle
 from silent_pattern_ai.multi_timeframe import DEFAULT_TIMEFRAMES
 from silent_pattern_ai.trade_plan import PriceEvidence, generate_trade_plan
