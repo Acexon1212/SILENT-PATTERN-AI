@@ -108,3 +108,14 @@ def test_result_discloses_confirmation_and_method_limitations():
     assert result.symbol == "BTCUSDT"
     assert result.timeframe == "1h"
     assert any("right-hand confirmation" in item for item in result.limitations)
+
+
+def test_market_structure_accepts_unavailable_volume_as_missing_not_zero():
+    from dataclasses import replace
+
+    candles = [replace(candle, volume=None, tick_volume=25, volume_source="BiQuote")
+               for candle in bars([10, 12, 15, 13, 11])]
+    result = analyze_market_structure(
+        candles, as_of=candles[-1].closed_at, left_bars=2, right_bars=2
+    )
+    assert result.timeframe == "1h"
