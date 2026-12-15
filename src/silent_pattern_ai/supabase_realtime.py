@@ -101,13 +101,19 @@ class SupabaseRealtimeArchiveWatcher:
                 client.realtime.set_auth(access_token)
 
                 wake = asyncio.Event()
+                connection_lost = asyncio.Event()
                 channel = client.channel(topic, {"config": {"private": True}})
 
                 def on_broadcast(_payload: object, event: asyncio.Event = wake) -> None:
                     event.set()
 
+                def on_subscribe(status: object, _error: object = None) -> None:
+                    normalized_status = str(getattr(status, "value", status)).upper()
+                    if not normalized_status.endswith("SUBSCRIBED"):
+                        connection_lost.set()
+
                 channel.on_broadcast("candles_archived", on_broadcast)
-                await channel.subscribe()
+                await channel.subscribe(on_subscribe)
 
                 cursor = await self._drain_archive(
                     normalized_symbol, normalized_timeframe, cursor, on_candles, access_token
@@ -122,6 +128,8 @@ class SupabaseRealtimeArchiveWatcher:
                     wake.clear()
                     if stop_event.is_set():
                         break
+                    if connection_lost.is_set():
+                        raise SupabaseRealtimeError("Private Realtime channel disconnected.")
 
                     # Refresh the JWT before both Realtime and REST operations.
                     access_token = await self._get_access_token()
