@@ -169,6 +169,7 @@ async function loadCandles(symbol, timeframe) {
   if (rows.length) {
     try { await runPatternScan(); }
     catch (error) {
+      renderPatternMeter(null);
       setText("scanner-empty-eyebrow", "SCAN UNAVAILABLE");
       setText("scanner-empty-title", "Detector service unavailable.");
       setText("scanner-empty-copy", error?.message || "The API may be waking from its free-tier sleep.");
