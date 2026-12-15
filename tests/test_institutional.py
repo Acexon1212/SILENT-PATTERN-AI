@@ -72,11 +72,11 @@ def test_bullish_order_block_uses_nearest_prior_bearish_candle():
 def test_order_block_invalidation_is_only_after_later_closed_candle():
     candles = make_bars([
         (10, 11, 9, 10.5), (10.5, 11, 9, 9.5),
-        (9.5, 11, 9, 10), (10, 11, 9, 10),
+        (9.5, 11, 9, 10), (10, 11, 9, 9.5),
         (9, 20, 8.5, 19), (8, 9, 7, 7.5),
     ])
     blocks = detect_order_blocks(candles, as_of=candles[-1].closed_at,
-                                 atr_period=2, displacement_atr_multiple=1.5)
+                                 atr_period=2, displacement_atr_multiple=1.4)
     assert blocks[0].invalidated_at == candles[5].closed_at
     assert blocks[0].status == "INVALIDATED"
 
