@@ -9,17 +9,17 @@ from silent_pattern_ai.multi_timeframe import DEFAULT_TIMEFRAMES, analyze_multi_
 DURATIONS = {"1d": 86400, "4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
 
 
-def series(timeframe, as_of, *, direction="BULLISH", count=6):
+def series(timeframe, as_of, *, direction="BULLISH", count=7):
     if direction == "BULLISH":
-        highs = [10, 12, 11, 13, 12, 16]
-        lows = [5, 7, 6, 8, 7, 9]
-        opens = [7, 9, 8, 10, 9, 10]
-        closes = [8, 10, 9, 11, 10, 15]
+        highs = [10, 12, 15, 13, 14, 12, 18]
+        lows = [5, 7, 9, 8, 9, 7, 9]
+        opens = [7, 9, 10, 10, 11, 9, 10]
+        closes = [8, 10, 14, 11, 12, 10, 16]
     else:
-        highs = [20, 18, 15, 17, 19, 15]
-        lows = [15, 13, 10, 12, 14, 8]
-        opens = [17, 16, 12, 14, 16, 12]
-        closes = [18, 14, 11, 16, 17, 9]
+        highs = [20, 18, 15, 17, 19, 16, 15]
+        lows = [15, 13, 10, 12, 14, 11, 8]
+        opens = [17, 16, 12, 14, 16, 12, 10]
+        closes = [18, 14, 11, 16, 17, 9, 9]
     seconds = DURATIONS[timeframe]
     rows = []
     for index in range(count):
