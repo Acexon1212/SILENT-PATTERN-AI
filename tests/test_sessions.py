@@ -5,7 +5,10 @@ import pytest
 
 from silent_pattern_ai.models import Candle
 from silent_pattern_ai.pivot_points import calculate_pivot_levels
-from silent_pattern_ai.sessions import aggregate_completed_session
+from silent_pattern_ai.sessions import (
+    aggregate_completed_period,
+    aggregate_completed_session,
+)
 
 
 def bar(opened: datetime, *, close: float = 101, volume: float = 2) -> Candle:
@@ -146,3 +149,74 @@ def test_completed_session_can_feed_causal_pivot_calculation() -> None:
     assert levels.source_timeframe == "1d"
     assert levels.source_closed_at == start + timedelta(hours=3)
     assert levels.pp == pytest.approx((103 + 99 + 103) / 3)
+
+
+
+def test_aggregates_completed_daily_sessions_into_week_with_market_gaps() -> None:
+    monday = datetime(2026, 1, 5, tzinfo=UTC)
+    daily = []
+    windows = []
+    for index in range(5):
+        opened = monday + timedelta(days=index)
+        closed = opened + timedelta(days=1)
+        daily.append(Candle(
+            "EURUSD", "1d", opened, closed,
+            1.10 + index / 100, 1.20 + index / 100,
+            1.00 + index / 100, 1.15 + index / 100, 10,
+        ))
+        windows.append((opened, closed))
+    result = aggregate_completed_period(
+        daily,
+        expected_sessions=windows,
+        period_open=windows[0][0],
+        period_close=windows[-1][1],
+        as_of=windows[-1][1],
+        target_timeframe="1w",
+    )
+    assert result.open == pytest.approx(1.10)
+    assert result.high == pytest.approx(1.24)
+    assert result.low == pytest.approx(1.00)
+    assert result.close == pytest.approx(1.19)
+    assert result.volume == 50
+
+
+def test_weekly_aggregation_rejects_missing_daily_session() -> None:
+    monday = datetime(2026, 1, 5, tzinfo=UTC)
+    windows = [
+        (monday + timedelta(days=index), monday + timedelta(days=index + 1))
+        for index in range(5)
+    ]
+    daily = [
+        Candle("EURUSD", "1d", opened, closed, 1.1, 1.2, 1.0, 1.15, 10)
+        for opened, closed in windows[:4]
+    ]
+    with pytest.raises(ValueError, match="one completed candle"):
+        aggregate_completed_period(
+            daily,
+            expected_sessions=windows,
+            period_open=windows[0][0],
+            period_close=windows[-1][1],
+            as_of=windows[-1][1],
+            target_timeframe="1w",
+        )
+
+
+def test_weekly_aggregation_rejects_period_not_yet_closed() -> None:
+    monday = datetime(2026, 1, 5, tzinfo=UTC)
+    windows = [
+        (monday + timedelta(days=index), monday + timedelta(days=index + 1))
+        for index in range(5)
+    ]
+    daily = [
+        Candle("EURUSD", "1d", opened, closed, 1.1, 1.2, 1.0, 1.15, 10)
+        for opened, closed in windows
+    ]
+    with pytest.raises(ValueError, match="not complete"):
+        aggregate_completed_period(
+            daily,
+            expected_sessions=windows,
+            period_open=windows[0][0],
+            period_close=windows[-1][1],
+            as_of=windows[-1][1] - timedelta(hours=1),
+            target_timeframe="1w",
+        )
