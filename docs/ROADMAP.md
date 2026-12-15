@@ -147,3 +147,14 @@ First vertical slice committed:
 - Added independent tests and method/limitation documentation.
 
 The definitions are intentionally explicit heuristics, not claims of a universal ICT/SMC definition. Controlled fixtures do not establish real-market effectiveness. Breaker blocks, mitigation blocks, premium/discount, liquidity pools, Fibonacci/harmonic patterns and volume-aware evidence remain pending. GitHub Actions run #99 succeeded on commit 1c73830e4db205d6b9d0d47c758054daf7693098: 90 tests passed and Ruff was clean. This closes the first vertical slice only; Phase 6 remains IN PROGRESS while the remaining detector families are implemented and reviewed.
+
+
+### Phase 6 — second detector slice (committed; CI pending)
+Added:
+- Breaker-block candidates: a previously detected OB must first be invalidated by a closed candle, then revisited by a later closed candle.
+- Mitigation-block candidates: explicitly defined as a retested, non-invalidated OB under this project's narrow research heuristic.
+- Premium/discount dealing range: midpoint between latest confirmed swing high and swing low; returns no range without valid anchors.
+- Liquidity-pool candidates: confirmed EQH/EQL clusters, with pivot timestamps and buy-side/sell-side labels.
+- Independent tests and methodology documentation in `INSTITUTIONAL_ZONES_RESEARCH.md`.
+
+These remain descriptive research labels. Equal highs/lows do not prove resting orders exist, and the mitigation-block rule is not a universal SMC/ICT definition. Controlled fixtures are not real-market effectiveness evidence. Phase 6 remains IN PROGRESS pending CI and remaining Fibonacci/harmonic/volume detector work.
