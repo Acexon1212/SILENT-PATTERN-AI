@@ -47,6 +47,7 @@ let latestCandles = [];
 let latestPatterns = [];
 let activeScan = null;
 let realtimeReady = false;
+let automaticRefreshInFlight = false;
 
 function setConnectionState(state, detail = "") {
   if (authBadge) {
@@ -493,6 +494,23 @@ async function chooseSeries() {
   return loadCandles(symbol, timeframe);
 }
 
+async function refreshActiveScan(trigger = "automatic") {
+  if (!currentUserId || !activeSeries || automaticRefreshInFlight || document.visibilityState === "hidden") return;
+  automaticRefreshInFlight = true;
+  const selected = { ...activeSeries };
+  try {
+    await fetchSeriesIndex();
+    if (!currentUserId || !activeSeries || activeSeries.symbol !== selected.symbol || activeSeries.timeframe !== selected.timeframe) return;
+    await loadCandles(selected.symbol, selected.timeframe);
+    setText("last-candle-label", "Auto-updated · " + formatTime(latestCandles.at(-1)?.closed_at));
+  } catch (error) {
+    console.error("Automatic pattern scan refresh failed (" + trigger + ")", error);
+    setText("last-candle-label", "Auto-check failed · retrying");
+  } finally {
+    automaticRefreshInFlight = false;
+  }
+}
+
 async function connectArchive(session) {
   const user = session?.user;
   if (!user?.id) throw new Error("Supabase session has no authenticated user.");
@@ -525,8 +543,9 @@ async function connectArchive(session) {
       setText("last-candle-label", "Broadcast received · refreshing…");
       try {
         await fetchSeriesIndex();
-        if (activeSeries && activeSeries.symbol === payload.symbol && activeSeries.timeframe === payload.timeframe) {
-          await loadCandles(payload.symbol, payload.timeframe);
+        // Any new timeframe for the selected symbol can change its MTF alignment.
+        if (activeSeries && activeSeries.symbol === payload.symbol) {
+          await refreshActiveScan("CORE Realtime " + payload.timeframe);
         }
         setText("last-candle-label", formatTime(payload.latestClosedAt));
       } catch (error) {
@@ -617,6 +636,18 @@ familyButtons.forEach(button => button.addEventListener("click", () => {
 tradingStyleFilter?.addEventListener("change", () => chooseSeries().catch(error => {
   if (authMessage) authMessage.textContent = "Could not apply trading style: " + (error?.message || "Unknown error");
 }));
+
+// Realtime is primary; this 60-second visible-page poll is a fallback if a broadcast is missed.
+window.setInterval(() => {
+  if (document.visibilityState === "visible" && currentUserId && activeSeries) {
+    refreshActiveScan("60-second fallback poll");
+  }
+}, 60_000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && currentUserId && activeSeries) {
+    refreshActiveScan("tab became visible");
+  }
+});
 
 byId("scan-now-button")?.addEventListener("click", () => runPatternScan().catch(error => {
   setText("scanner-empty-eyebrow", "SCAN UNAVAILABLE");
