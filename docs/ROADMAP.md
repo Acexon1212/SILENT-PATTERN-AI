@@ -15,7 +15,7 @@
 | 11 | Minimal event-driven backtesting vertical slice | PENDING |
 | 12 | Cost-aware accounting, portfolio and risk metrics | PENDING |
 | 13 | Walk-forward, out-of-sample and robustness diagnostics | PENDING |
-| 14 | Remaining detector families: classical, harmonic, SMC/ICT | PENDING — source/licence/causality gates apply |
+| 14 | Remaining detector families: classical, harmonic, SMC/ICT | IMPLEMENTED — Shark/Cypher added; broader market validation remains in checkpoint 17 |
 | 15 | Unified evidence, confluence, ranking and level proposals | PENDING |
 | 16 | Research application interface and reports | PENDING |
 | 17 | Genuine-market detector and strategy evaluation | PENDING — traceable SILENT CORE data required |
@@ -170,3 +170,17 @@ GitHub Actions run #111 succeeded on commit `b13675618c03b996864a41a295cf37d35be
 The harmonic engine now includes Gartley, Bat, Butterfly and Crab ratio templates, with a shared configurable tolerance and confirmed-pivot-only evaluation. The original Gartley API remains available. Shark and Cypher remain pending.
 
 Volume confirmation is deliberately deferred: the SILENT CORE candle mapper inspected earlier does not yet preserve a verified volume field or explicit realtime candle-finality flag. The detector must not treat missing or unverified volume as zero or infer institutional order flow from it.
+
+
+## Phase 6 — institutional pattern implementation update (2026-12-15)
+
+The remaining Shark and Cypher harmonic families are now implemented in the native confirmed-pivot engine. The two patterns use family-specific ratio sets; Cypher uses CD/XC rather than the other families' CD/BC measurement. Positive fixtures and future-pivot rejection tests were added.
+
+Volume handling is now explicit rather than assumed:
+- SILENT CORE's BiQuote adapter preserves provider-reported `volume`, separate `tickVolume`, and explicit `isOpen` finality when present.
+- The chart's optional volume field is populated only from the provider's own `volume` field. Tick count remains a separate property and is never silently relabelled as traded quantity.
+- Closed-history retrieval now requires `isOpen === false`; missing finality is not silently treated as closed.
+- The IndexedDB cache preserves the additional candle metadata.
+- SILENT-PATTERN-AI Candle accepts unavailable provider volume, carries tick volume and source separately, and has a non-directional relative activity detector with explicit measurement selection. Missing data and zero baselines remain unavailable.
+
+Controlled tests cover both adapters, cache preservation, optional volume, separate tick-count activity, Shark/Cypher ratios and future-pivot guards. These tests establish implementation mechanics only. Live BiQuote payload verification, authenticated SILENT CORE-to-pattern-app history integration and genuine-market detector replay remain pending in checkpoints 8, 9 and 17. Do not claim market effectiveness or enable live volume confirmation for an instrument until its actual payload semantics have been verified.
