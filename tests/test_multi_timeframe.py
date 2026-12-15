@@ -2,11 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+import silent_pattern_ai.multi_timeframe as mtf
 from silent_pattern_ai.models import Candle
-from silent_pattern_ai.multi_timeframe import (
-    analyze_multi_timeframe,
-    DEFAULT_TIMEFRAMES,
-)
 
 
 DURATIONS = {"1d": 86400, "4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
@@ -42,23 +39,23 @@ def all_series(as_of, *, bearish_timeframes=()):
             timeframe, as_of,
             direction="BEARISH" if timeframe in bearish_timeframes else "BULLISH",
         )
-        for timeframe in DEFAULT_TIMEFRAMES
+        for timeframe in mtf.DEFAULT_TIMEFRAMES
     }
 
 
 def test_all_five_timeframes_align_bullish_only_from_closed_structure():
     as_of = datetime(2026, 1, 10, tzinfo=UTC)
-    result = analyze_multi_timeframe(all_series(as_of), as_of=as_of)
+    result = mtf.analyze_multi_timeframe(all_series(as_of), as_of=as_of)
     assert result.status == "ALIGNED"
     assert result.overall_bias == "BULLISH"
     assert result.higher_timeframe_bias == "BULLISH"
     assert result.alignment_count == 5
-    assert [item.timeframe for item in result.timeframes] == list(DEFAULT_TIMEFRAMES)
+    assert [item.timeframe for item in result.timeframes] == list(mtf.DEFAULT_TIMEFRAMES)
 
 
 def test_conflicting_lower_timeframe_forces_wait_instead_of_false_confluence():
     as_of = datetime(2026, 1, 10, tzinfo=UTC)
-    result = analyze_multi_timeframe(
+    result = mtf.analyze_multi_timeframe(
         all_series(as_of, bearish_timeframes=("5m",)), as_of=as_of
     )
     assert result.status == "WAIT"
@@ -71,7 +68,7 @@ def test_missing_timeframe_forces_wait_and_is_reported():
     as_of = datetime(2026, 1, 10, tzinfo=UTC)
     data = all_series(as_of)
     del data["15m"]
-    result = analyze_multi_timeframe(data, as_of=as_of)
+    result = mtf.analyze_multi_timeframe(data, as_of=as_of)
     assert result.status == "WAIT"
     assert result.overall_bias == "UNAVAILABLE"
     assert next(item for item in result.timeframes if item.timeframe == "15m").status == "MISSING"
@@ -81,7 +78,7 @@ def test_short_history_is_not_promoted_to_a_bias():
     as_of = datetime(2026, 1, 10, tzinfo=UTC)
     data = all_series(as_of)
     data["5m"] = series("5m", as_of, count=3)
-    result = analyze_multi_timeframe(data, as_of=as_of)
+    result = mtf.analyze_multi_timeframe(data, as_of=as_of)
     item = next(item for item in result.timeframes if item.timeframe == "5m")
     assert item.status == "INSUFFICIENT_HISTORY"
     assert item.bias == "UNAVAILABLE"
@@ -99,14 +96,14 @@ def test_rejects_future_candle_and_mismatched_timeframe_key():
         tick_volume=last.tick_volume,
     )
     with pytest.raises(ValueError, match="future"):
-        analyze_multi_timeframe(data, as_of=as_of)
+        mtf.analyze_multi_timeframe(data, as_of=as_of)
 
     data = all_series(as_of)
     data["5m"] = series("15m", as_of)
     with pytest.raises(ValueError, match="does not match"):
-        analyze_multi_timeframe(data, as_of=as_of)
+        mtf.analyze_multi_timeframe(data, as_of=as_of)
 
 
 def test_requires_timezone_aware_as_of():
     with pytest.raises(ValueError, match="timezone-aware"):
-        analyze_multi_timeframe({}, as_of=datetime(2026, 1, 10))
+        mtf.analyze_multi_timeframe({}, as_of=datetime(2026, 1, 10))
