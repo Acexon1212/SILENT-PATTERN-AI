@@ -4,6 +4,10 @@ A research-first, multi-market pattern recognition and quantitative strategy res
 
 **Current operating scope:** research and simulation only. No broker connection, live order placement, or automated execution.
 
+## Web application
+
+The mobile-first web interface is published at [SILENT-PATTERN-AI](https://acexon1212.github.io/SILENT-PATTERN-AI/). It is a separate application from SILENT CORE and uses CORE's authenticated Supabase candle archive as its intended read-only data source. The web interface is being connected incrementally; a published page does not mean the detector runtime or research workflows are complete.
+
 ## What the platform is building
 
 - Pattern recognition: candlestick, classical chart, harmonic and SMC/ICT detectors.
