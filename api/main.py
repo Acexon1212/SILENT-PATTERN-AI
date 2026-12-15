@@ -187,6 +187,11 @@ def scan_patterns(
     candles_by_timeframe = {timeframe: candles}
     stale_timeframes = set()
     for frame, rows in archives.items():
+        if not rows:
+            continue
+        frame_age = max(0.0, (datetime.now(UTC) - rows[-1].observed_at).total_seconds())
+        if frame_age > timeframe_seconds(frame) * 3:
+            stale_timeframes.add(frame)
         if len(rows) < 20:
             continue
         frame_candles = tuple(item.candle for item in rows)
@@ -194,9 +199,6 @@ def scan_patterns(
         structures_by_timeframe[frame] = analyze_market_structure(
             frame_candles, as_of=frame_candles[-1].closed_at
         )
-        frame_age = max(0.0, (datetime.now(UTC) - rows[-1].observed_at).total_seconds())
-        if frame_age > timeframe_seconds(frame) * 3:
-            stale_timeframes.add(frame)
     for event in structure.breaks:
         patterns.append({
             "type": "STRUCTURE_BREAK", "name": event.kind,
