@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from .directional_meter import DirectionalMeter, build_directional_meter
 from .market_structure import analyze_market_structure
 from .models import Candle
 
@@ -33,6 +34,7 @@ class MultiTimeframeAnalysis:
     alignment_count: int
     required_count: int
     status: str
+    directional_meter: DirectionalMeter
     limitations: tuple[str, ...]
 
 
@@ -111,6 +113,9 @@ def analyze_multi_timeframe(
             last_break, result.limitations,
         ))
 
+    meter = build_directional_meter(
+        tuple((item.timeframe, item.status, item.bias) for item in evidence)
+    )
     by_timeframe = {item.timeframe: item for item in evidence}
     higher = [by_timeframe[key] for key in ("1d", "4h", "1h") if key in by_timeframe]
     if len(higher) < 3 or any(item.status != "READY" for item in higher):
@@ -140,11 +145,13 @@ def analyze_multi_timeframe(
 
     return MultiTimeframeAnalysis(
         symbol, as_of, tuple(evidence), higher_bias, overall, alignment,
-        len(normalized_required), status,
+        len(normalized_required), status, meter,
         (
             "Only candles closed by as_of are considered.",
             "Timeframe series are analyzed independently; no forming higher-timeframe candle is promoted.",
             "NEUTRAL, MIXED, missing or short-history evidence produces WAIT.",
+            "The five-state meter is a weighted evidence gauge, not a probability or prediction.",
+            "Missing frames reduce meter coverage; a directional reading does not override WAIT.",
             "Freshness calendars, session alignment and provider coverage are not inferred.",
             "This is structural confluence evidence, not an entry or trade recommendation.",
         ),
