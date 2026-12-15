@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, UTC
 
 from silent_pattern_ai import multi_timeframe as mtf
 from silent_pattern_ai.models import Candle
