@@ -164,3 +164,9 @@ These remain descriptive research labels. Equal highs/lows do not prove resting 
 Added native Fibonacci retracement levels and a strict Gartley XABCD detector using confirmed alternating pivots. The Gartley detector exposes its four measured ratios and waits until all five pivots are confirmed. Other harmonic families and volume-based confirmation remain pending.
 
 GitHub Actions run #111 succeeded on commit `b13675618c03b996864a41a295cf37d35beae64b`: **99 tests passed** and **Ruff clean**. The tests use controlled fixtures; no genuine-market accuracy or profitability claim is made.
+
+
+### Phase 6 — expanded harmonic families (CI pending)
+The harmonic engine now includes Gartley, Bat, Butterfly and Crab ratio templates, with a shared configurable tolerance and confirmed-pivot-only evaluation. The original Gartley API remains available. Shark and Cypher remain pending.
+
+Volume confirmation is deliberately deferred: the SILENT CORE candle mapper inspected earlier does not yet preserve a verified volume field or explicit realtime candle-finality flag. The detector must not treat missing or unverified volume as zero or infer institutional order flow from it.
