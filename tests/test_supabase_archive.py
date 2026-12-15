@@ -137,3 +137,14 @@ def test_requires_user_jwt_and_bounded_limit():
     reader, _ = reader_for([])
     with pytest.raises(ValueError, match="from 1 to 1000"):
         reader.fetch_closed_candles("BTCUSD", "5m", limit=1001)
+
+def test_rejects_volume_values_that_conflict_with_their_provenance_label():
+    malformed = row("2026-12-15T20:05:00Z", volume=None, tick_volume=12, volume_source="PROVIDER_REPORTED")
+    reader, _ = reader_for([malformed])
+    with pytest.raises(SupabaseArchiveError, match="no provider volume"):
+        reader.fetch_closed_candles("BTCUSD", "5m")
+
+    malformed = row("2026-12-15T20:05:00Z", volume=5, tick_volume=12, volume_source="UNAVAILABLE")
+    reader, _ = reader_for([malformed])
+    with pytest.raises(SupabaseArchiveError, match="must not contain volume values"):
+        reader.fetch_closed_candles("BTCUSD", "5m")
