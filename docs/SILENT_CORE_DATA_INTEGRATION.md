@@ -123,3 +123,24 @@ Before implementation, verify the current Supabase Realtime and API-key guidance
 - Private-channel and table access are denied to unauthenticated or unrelated users.
 - No secret/service-role key is present in either static frontend.
 - Volume is explicitly null/unavailable unless the actual source supplies it.
+
+
+## Implementation update — 2026-12-15
+
+The separate mobile-first web application is now published at https://acexon1212.github.io/SILENT-PATTERN-AI/.
+
+The browser integration has been implemented against the existing SILENT CORE Supabase project and archive schema:
+
+- Uses the public publishable key already used by SILENT CORE; no service-role or secret key is included.
+- Requires a separate sign-in with the same Supabase user account used in SILENT CORE because GitHub Pages origins do not share browser sessions.
+- Uses a distinct auth storage key for the Pattern AI origin.
+- Reads only the signed-in owner's rows from `public.market_candles`; the existing RLS policy is the authorization boundary.
+- Loads a recent archive index and up to 500 confirmed candles for a selected symbol/timeframe.
+- Validates symbol, timeframe, explicit provider closure evidence and numeric OHLC values before rendering the archive chart.
+- Subscribes to the matching private topic `user:<auth.uid>:market-candles`; a broadcast causes a fresh durable archive read rather than being treated as the candle itself.
+- Shows provider/feed provenance, observation time and closure evidence in the chart inspector.
+- Does not establish that a private broadcast has been received merely because the channel subscribes.
+
+### Remaining runtime acceptance
+
+The implementation is committed, but actual account-level verification is still required. Sign in from the published Pattern AI page using the same account as CORE, confirm that the user's candle archive appears, and then confirm a new closed-candle broadcast is received after CORE writes it. The app currently has no browser-facing detector execution service: the scanner, pattern overlays, step-through replay and research-run controls remain pending. The current chart is a verified closed-candle archive view, not a second live terminal.
