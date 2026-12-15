@@ -7,7 +7,6 @@ adapter only evaluates the closed-candle snapshot supplied by the platform.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any
 
 from .detectors import EvaluationContext
 from .models import PatternEvidence, SignalStatus
