@@ -10,8 +10,8 @@
 | 6 | Native engulfing detector and optional TA-Lib adapter | IMPLEMENTED — verify latest CI and runtime parity |
 | 7 | Chronological detector replay | IMPLEMENTED — genuine-market dataset replay pending |
 | 8 | Inspect SILENT CORE live-feed/API and define read-only integration | RESEARCH COMPLETE — bridge implementation pending |
-| 9 | Normalize SILENT CORE candle events and persist traceable candle history | SOFTWARE FOUNDATION IMPLEMENTED — owner-scoped archive/RLS, Python REST reader, private Realtime consumer and cursor recovery; dashboard settings and live account acceptance pending |
-| 10 | Strategy backtesting engine contract and execution semantics | PENDING — after data contract |
+| 9 | Normalize SILENT CORE candle events and persist traceable candle history | PARTIALLY VERIFIED — authenticated sign-in and 590 owner-scoped closed BiQuote candles observed; private watcher delivery and dashboard public-access setting still unverified |
+| 10 | Strategy backtesting engine contract and execution semantics | CONTRACT IMPLEMENTED — review/CI pending; no historical strategy run performed |
 | 11 | Minimal event-driven backtesting vertical slice | PENDING |
 | 12 | Cost-aware accounting, portfolio and risk metrics | PENDING |
 | 13 | Walk-forward, out-of-sample and robustness diagnostics | PENDING |
