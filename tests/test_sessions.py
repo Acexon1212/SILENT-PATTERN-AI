@@ -89,13 +89,13 @@ def test_rejects_partial_bar_at_session_boundary() -> None:
 
 def test_rejects_future_or_naive_session_boundaries() -> None:
     start = datetime(2026, 1, 1, tzinfo=UTC)
-    args = dict(
-        candles=session_bars(start),
-        session_open=start,
-        session_close=start + timedelta(hours=3),
-        target_timeframe="session",
-        expected_source_interval=timedelta(hours=1),
-    )
+    args = {
+        "candles": session_bars(start),
+        "session_open": start,
+        "session_close": start + timedelta(hours=3),
+        "target_timeframe": "session",
+        "expected_source_interval": timedelta(hours=1),
+    }
     with pytest.raises(ValueError, match="timezone-aware"):
         aggregate_completed_session(**args, as_of=datetime(2026, 1, 1, 3))
     with pytest.raises(ValueError, match="not complete"):
