@@ -49,3 +49,15 @@ The MTF engine accepts optional per-timeframe coverage reports. A non-READY repo
 The MTF engine accepts PatternEvidence per timeframe. Only CONFIRMED evidence observed by as_of, for the matching symbol and timeframe, is exposed. Developing or future-observed patterns are excluded. Pattern labels remain a separate evidence layer and do not cast extra directional-meter votes, avoiding double-counting correlated detector outputs.
 
 These additions use controlled fixtures. Provider names and calendar identifiers are caller-supplied metadata, not cryptographic provider authentication. Real BiQuote payload semantics and actual SILENT CORE integration remain later bridge gates.
+
+## User-requested timeframe presets
+
+The preset module `timeframe_presets.py` implements these exact pairings:
+
+- **Classic intraday:** 1H context/trend, 15M structure, 5M execution.
+- **Fast-paced/scalping:** select either 1H or 15M context, then either 5M or 1M execution.
+- **Slower intraday:** select either 1D or 4H context, then either 30M or 15M setup.
+
+Only the selected frames are required for that preset. In particular, classic intraday does not wait for D1 or 4H data. The context bias is calculated from the selected context frame(s), while the structure/setup and execution frames remain separate evidence roles.
+
+All selected frames must still have valid closed-candle data and pass coverage checks before the aggregate can be ALIGNED. Missing, stale, insufficient or conflicting required data produces WAIT. The presets define analysis roles only; they do not create entries, stops, targets, signals or performance claims. The fast and slower presets require the caller to select one permitted option for each role rather than silently choosing a timeframe.
