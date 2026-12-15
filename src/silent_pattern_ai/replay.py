@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from .data_quality import validate_candle_series
 from .detectors import PatternDetector, build_context
-from .models import PatternEvidence
+from .models import Candle, PatternEvidence
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,12 +15,12 @@ class ReplayObservation:
     """Detector output captured at one historical candle-close decision time."""
 
     candle_index: int
-    as_of: object
+    as_of: datetime
     evidence: PatternEvidence
 
 
 def replay_detector(
-    candles: tuple,
+    candles: tuple[Candle, ...],
     detector: PatternDetector,
 ) -> tuple[ReplayObservation, ...]:
     """Replay a detector chronologically, exposing only data closed by each bar.
