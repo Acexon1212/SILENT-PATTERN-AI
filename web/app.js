@@ -48,6 +48,9 @@ let latestPatterns = [];
 let activeScan = null;
 let realtimeReady = false;
 let automaticRefreshInFlight = false;
+let replayIndex = 19;
+let replayTimer = null;
+let researchRows = [];
 
 function setConnectionState(state, detail = "") {
   if (authBadge) {
@@ -156,6 +159,10 @@ async function loadCandles(symbol, timeframe) {
   activeScan = null;
   activeSeries = { symbol, timeframe };
   renderCandles(rows, symbol, timeframe);
+  replayIndex = Math.max(19, rows.length - 1);
+  stopReplay();
+  renderReplay();
+  populateResearchChoices();
   setText("last-candle-label", rows.length ? formatTime(rows[rows.length - 1].closed_at) : "No candles");
   setText("overview-last-candle", rows.length ? formatTime(rows[rows.length - 1].closed_at) : "No candles");
   setText("chart-title", symbol + " · " + timeframe + " · " + rows.length + " CLOSED BARS");
@@ -189,6 +196,129 @@ async function loadCandles(symbol, timeframe) {
     }
   }
   return rows;
+}
+
+function stopReplay() {
+  if (replayTimer !== null) window.clearInterval(replayTimer);
+  replayTimer = null;
+  const button = byId("replay-play");
+  if (button) button.textContent = "▶ Play replay";
+}
+
+function renderReplay() {
+  const count = latestCandles.length;
+  const ready = count >= 20;
+  const index = Math.max(0, Math.min(replayIndex, count - 1));
+  const candle = latestCandles[index];
+  setText("replay-candle-title", ready && candle ? activeSeries.symbol + " · " + activeSeries.timeframe : "Replay needs at least 20 verified candles");
+  setText("replay-candle-detail", candle
+    ? "As-of close " + formatTime(candle.closed_at) + " · O " + formatPrice(candle.open) +
+      " H " + formatPrice(candle.high) + " L " + formatPrice(candle.low) + " C " + formatPrice(candle.close)
+    : "Connect CORE archive to load a genuine candle sequence.");
+  setText("replay-bar-count", ready ? (index + 1) + " / " + count : "— / —");
+  setText("replay-time", candle ? formatTime(candle.closed_at) : "—");
+  const fill = byId("replay-progress-fill");
+  if (fill) fill.style.width = ready ? ((index + 1) / count * 100) + "%" : "0%";
+  for (const id of ["replay-previous", "replay-next", "replay-play"]) {
+    const button = byId(id);
+    if (button) button.disabled = !ready;
+  }
+  if (byId("replay-previous")) byId("replay-previous").disabled = !ready || index <= 19;
+  if (byId("replay-next")) byId("replay-next").disabled = !ready || index >= count - 1;
+}
+
+function replayStep(delta) {
+  if (latestCandles.length < 20) return;
+  replayIndex = Math.max(19, Math.min(latestCandles.length - 1, replayIndex + delta));
+  renderReplay();
+  // Render only the prefix available at this replay timestamp.
+  renderCandles(latestCandles.slice(0, replayIndex + 1), activeSeries.symbol, activeSeries.timeframe);
+}
+
+function populateResearchChoices() {
+  const instrument = byId("research-instrument");
+  const timeframe = byId("research-timeframe");
+  if (!instrument || !timeframe) return;
+  const symbols = [...new Set(seriesIndex.map(item => item.symbol))].sort();
+  const currentSymbol = activeSeries?.symbol || instrument.value;
+  instrument.replaceChildren(...symbols.map(symbol => {
+    const option = document.createElement("option");
+    option.value = symbol; option.textContent = symbol; return option;
+  }));
+  if (symbols.includes(currentSymbol)) instrument.value = currentSymbol;
+  const frames = [...new Set(seriesIndex.filter(item => item.symbol === instrument.value).map(item => item.timeframe))].sort();
+  const currentFrame = activeSeries?.timeframe || timeframe.value;
+  timeframe.replaceChildren(...frames.map(frame => {
+    const option = document.createElement("option");
+    option.value = frame; option.textContent = frame; return option;
+  }));
+  if (frames.includes(currentFrame)) timeframe.value = currentFrame;
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+async function runResearchEventStudy() {
+  const symbol = byId("research-instrument")?.value;
+  const timeframe = byId("research-timeframe")?.value;
+  const horizon = Number(byId("research-horizon")?.value || 10);
+  if (!currentUserId || !symbol || !timeframe) throw new Error("Connect CORE and choose an archived market/timeframe.");
+  setText("research-note", "Loading provider-confirmed closed candles…");
+  const { data, error } = await supabase.from("market_candles")
+    .select("symbol,timeframe,opened_at,closed_at,open,high,low,close,close_evidence")
+    .eq("symbol", symbol).eq("timeframe", timeframe)
+    .eq("close_evidence", "PROVIDER_ISOPEN_FALSE")
+    .order("opened_at", { ascending: true }).limit(1000);
+  if (error) throw error;
+  const rows = (data || []).filter(row => [row.open,row.high,row.low,row.close].every(v => safeNumber(v) !== null));
+  const events = [];
+  for (let i = 1; i < rows.length - horizon; i++) {
+    const prev = rows[i - 1], cur = rows[i];
+    const bullish = Number(cur.close) > Number(cur.open) &&
+      Number(cur.open) <= Number(prev.close) && Number(cur.close) >= Number(prev.open);
+    const bearish = Number(cur.close) < Number(cur.open) &&
+      Number(cur.open) >= Number(prev.close) && Number(cur.close) <= Number(prev.open);
+    if (!bullish && !bearish) continue;
+    const direction = bullish ? 1 : -1;
+    const entry = Number(cur.close);
+    const future = rows.slice(i + 1, i + 1 + horizon);
+    const favourable = future.map(bar => direction > 0
+      ? (Number(bar.high) - entry) / entry * 100
+      : (entry - Number(bar.low)) / entry * 100);
+    const adverse = future.map(bar => direction > 0
+      ? (entry - Number(bar.low)) / entry * 100
+      : (Number(bar.high) - entry) / entry * 100);
+    events.push({ direction, mfe: Math.max(0, ...favourable), mae: Math.max(0, ...adverse), at: cur.closed_at });
+  }
+  researchRows = events;
+  const bullishEvents = events.filter(event => event.direction > 0);
+  const bearishEvents = events.filter(event => event.direction < 0);
+  const fmt = value => value == null ? "—" : value.toFixed(3) + "%";
+  const upMfe = median(bullishEvents.map(event => event.mfe));
+  const downMfe = median(bearishEvents.map(event => event.mfe));
+  const upMae = median(bullishEvents.map(event => event.mae));
+  const downMae = median(bearishEvents.map(event => event.mae));
+  const cards = document.querySelectorAll("#page-research .outcome-side strong");
+  if (cards[0]) cards[0].textContent = String(bullishEvents.length);
+  if (cards[1]) cards[1].textContent = String(bearishEvents.length);
+  const smalls = document.querySelectorAll("#page-research .outcome-side small");
+  if (smalls[0]) smalls[0].textContent = "Median MFE " + fmt(upMfe) + " · MAE " + fmt(upMae);
+  if (smalls[1]) smalls[1].textContent = "Median MFE " + fmt(downMfe) + " · MAE " + fmt(downMae);
+  const values = document.querySelectorAll("#page-research .outcome-panel .health-row strong");
+  if (values[0]) values[0].textContent = events.length + " events";
+  if (values[1]) values[1].textContent = "Bull " + fmt(upMfe) + " / Bear " + fmt(downMfe);
+  if (values[2]) values[2].textContent = "Bull " + fmt(upMae) + " / Bear " + fmt(downMae);
+  if (values[3]) values[3].textContent = "10th–90th percentile MFE " +
+    fmt(events.length ? [...events.map(event => event.mfe)].sort((a,b)=>a-b)[Math.floor((events.length-1)*.1)] : null) +
+    " to " + fmt(events.length ? [...events.map(event => event.mfe)].sort((a,b)=>a-b)[Math.floor((events.length-1)*.9)] : null);
+  if (values[4]) values[4].textContent = rows.length + " closed bars · " + (rows[0] ? formatTime(rows[0].closed_at) : "no data") +
+    " → " + (rows.at(-1) ? formatTime(rows.at(-1).closed_at) : "no data");
+  setText("research-note", "Engulfing event study complete: " + events.length +
+    " events, " + horizon + "-candle forward window. Descriptive event study only; no trade entries, fees, slippage or strategy profitability tested.");
 }
 
 function renderCandles(rows, symbol, timeframe) {
@@ -669,6 +799,22 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+byId("replay-previous")?.addEventListener("click", () => replayStep(-1));
+byId("replay-next")?.addEventListener("click", () => replayStep(1));
+byId("replay-play")?.addEventListener("click", () => {
+  if (replayTimer !== null) { stopReplay(); return; }
+  if (replayIndex >= latestCandles.length - 1) replayIndex = 19;
+  const speed = Number(byId("replay-speed")?.value || 1200);
+  byId("replay-play").textContent = "Ⅱ Pause replay";
+  replayTimer = window.setInterval(() => {
+    if (replayIndex >= latestCandles.length - 1) { stopReplay(); return; }
+    replayStep(1);
+  }, speed);
+});
+byId("research-instrument")?.addEventListener("change", populateResearchChoices);
+byId("research-run")?.addEventListener("click", () => runResearchEventStudy().catch(error => {
+  setText("research-note", "Study unavailable: " + (error?.message || "Unknown error"));
+}));
 byId("scan-now-button")?.addEventListener("click", () => runPatternScan().catch(error => {
   setText("scanner-empty-eyebrow", "SCAN UNAVAILABLE");
   setText("scanner-empty-title", "Detector service unavailable.");
