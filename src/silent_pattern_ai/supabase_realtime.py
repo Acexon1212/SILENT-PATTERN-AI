@@ -111,6 +111,7 @@ class SupabaseRealtimeArchiveWatcher:
                     normalized_status = str(getattr(status, "value", status)).upper()
                     if not normalized_status.endswith("SUBSCRIBED"):
                         connection_lost.set()
+                        wake.set()
 
                 channel.on_broadcast("candles_archived", on_broadcast)
                 await channel.subscribe(on_subscribe)
