@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from math import isfinite
 
 from .models import Candle
 
@@ -24,7 +25,7 @@ def validate_candle(candle: Candle) -> list[str]:
     if any(not isinstance(value, (int, float)) for value in values):
         errors.append("OHLCV values must be numeric")
     else:
-        if any(value != value or value in (float("inf"), float("-inf")) for value in values):
+        if any(not isfinite(value) for value in values):
             errors.append("OHLCV values must be finite")
         if candle.low > candle.high:
             errors.append("low must not exceed high")
