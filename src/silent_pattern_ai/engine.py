@@ -1,8 +1,7 @@
-"""Minimal event-driven, long-only strategy simulator.
+"""Minimal event-driven, long-only research simulator with optional risk gate.
 
-This module is a software execution model. It does not fetch market data or place orders.
+This module neither fetches market data nor places broker orders.
 """
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -13,6 +12,7 @@ from math import isfinite
 
 from .backtesting import CostModel, FillSide, StrategySignal
 from .models import Candle
+from .risk import RiskPolicy, RiskState, RiskStatus, TradeSide, evaluate_risk
 
 
 class OrderStatus(StrEnum):
@@ -46,6 +46,9 @@ class PortfolioSnapshot:
     realized_pnl: float
     unrealized_pnl: float
     cumulative_fees: float
+    session_id: str
+    session_drawdown: float
+    consecutive_losses: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,9 +60,13 @@ class BacktestResult:
     final_equity: float
     total_fees: float
     rejected_orders: int
+    max_session_drawdown: float
+    closed_trades: int
+    consecutive_losses: int
 
 
 Strategy = Callable[[tuple[Candle, ...], Candle, float], StrategySignal | None]
+SessionIdentifier = Callable[[datetime], str]
 
 
 def _validate_series(candles: Sequence[Candle]) -> None:
@@ -95,17 +102,23 @@ def run_event_driven_backtest(
     *,
     initial_cash: float,
     cost_model: CostModel | None = None,
+    risk_policy: RiskPolicy | None = None,
+    session_id_for: SessionIdentifier | None = None,
 ) -> BacktestResult:
-    """Run a deterministic next-bar-open, cash-backed, long-only simulation.
+    """Run next-bar-open simulation; optional risk checks happen before every entry.
 
-    Strategy is called only after each candle closes. Its signal is eligible on
-    the next supplied candle only. Orders are all-or-none; no leverage or shorts.
+    When risk_policy is enabled, session_id_for is mandatory and every opening
+    signal must carry an explicit stop_price. Session start equity is the equity
+    at the first supplied candle close in that session. Session calendar/timezone
+    are caller-owned. No leverage, shorts or broker execution are supported.
     """
     _validate_series(candles)
     if not isfinite(initial_cash) or initial_cash <= 0:
         raise ValueError("initial_cash must be finite and positive")
+    if risk_policy is not None and session_id_for is None:
+        raise ValueError("session_id_for is required when risk management is enabled")
 
-    cost_model = cost_model or CostModel()
+    costs = cost_model or CostModel()
     cash = float(initial_cash)
     units = 0.0
     average_entry: float | None = None
@@ -115,8 +128,24 @@ def run_event_driven_backtest(
     orders: list[SimulatedOrder] = []
     snapshots: list[PortfolioSnapshot] = []
     pending: StrategySignal | None = None
+    current_session: str | None = None
+    session_start_equity = float(initial_cash)
+    session_max_drawdown = 0.0
+    max_session_drawdown = 0.0
+    consecutive_losses = 0
+    closed_trades = 0
+    open_trade_entry_fees = 0.0
+    open_trade_net_pnl = 0.0
 
     for index, candle in enumerate(candles):
+        session_id = session_id_for(candle.opened_at) if session_id_for else "UNCONFIGURED"
+        if not isinstance(session_id, str) or not session_id.strip():
+            raise ValueError("session_id_for must return a non-empty session identifier")
+        if session_id != current_session:
+            current_session = session_id
+            session_start_equity = cash + units * candle.open
+            session_max_drawdown = 0.0
+
         if pending is not None:
             signal = pending
             pending = None
@@ -129,14 +158,43 @@ def run_event_driven_backtest(
                 ))
             else:
                 delta = target - units
+                if delta > 1e-12 and risk_policy is not None:
+                    equity_at_open = cash + units * candle.open
+                    exposure_at_open = units * candle.open
+                    risk_state = RiskState(
+                        session_id=current_session,
+                        session_start_equity=session_start_equity,
+                        current_equity=equity_at_open,
+                        current_exposure=exposure_at_open,
+                        consecutive_losses=consecutive_losses,
+                    )
+                    decision = evaluate_risk(
+                        policy=risk_policy,
+                        state=risk_state,
+                        session_id=current_session,
+                        side=TradeSide.LONG,
+                        entry_price=candle.open,
+                        stop_price=signal.stop_price,
+                        cost_model=costs,
+                    )
+                    if decision.status is RiskStatus.REJECTED:
+                        orders.append(SimulatedOrder(
+                            signal.signal_id, signal.decided_at, candle.opened_at,
+                            FillSide.BUY, delta, candle.open, None, 0.0,
+                            OrderStatus.REJECTED, "risk gate: " + "; ".join(decision.reasons),
+                        ))
+                        delta = 0.0
+                    else:
+                        target = units + min(delta, decision.quantity)
+                        delta = target - units
                 if abs(delta) <= 1e-12:
                     pass
                 else:
                     side = FillSide.BUY if delta > 0 else FillSide.SELL
                     quantity = abs(delta)
-                    fill_price = cost_model.modeled_fill_price(candle.open, side)
+                    fill_price = costs.modeled_fill_price(candle.open, side)
                     notional = quantity * fill_price
-                    fee = cost_model.fee_for(notional)
+                    fee = costs.fee_for(notional)
                     if side is FillSide.BUY and notional + fee > cash + 1e-9:
                         orders.append(SimulatedOrder(
                             signal.signal_id, signal.decided_at, candle.opened_at,
@@ -145,11 +203,17 @@ def run_event_driven_backtest(
                         ))
                     else:
                         if side is FillSide.BUY:
+                            was_flat = units <= 1e-12
                             new_units = units + quantity
                             old_cost = (average_entry or 0.0) * units
                             average_entry = (old_cost + notional) / new_units
                             cash -= notional + fee
                             units = new_units
+                            if was_flat:
+                                open_trade_entry_fees = fee
+                                open_trade_net_pnl = 0.0
+                            else:
+                                open_trade_entry_fees += fee
                         else:
                             if quantity > units + 1e-9:
                                 orders.append(SimulatedOrder(
@@ -159,12 +223,21 @@ def run_event_driven_backtest(
                                 ))
                                 continue
                             quantity = min(quantity, units)
-                            realized_pnl += (fill_price - (average_entry or fill_price)) * quantity
+                            gross = (fill_price - (average_entry or fill_price)) * quantity
+                            allocated_entry_fee = open_trade_entry_fees * (quantity / units)
+                            open_trade_entry_fees -= allocated_entry_fee
+                            trade_piece_net = gross - allocated_entry_fee - fee
+                            open_trade_net_pnl += trade_piece_net
+                            realized_pnl += gross
                             cash += notional - fee
                             units -= quantity
                             if units <= 1e-12:
                                 units = 0.0
                                 average_entry = None
+                                closed_trades += 1
+                                consecutive_losses = consecutive_losses + 1 if open_trade_net_pnl < 0 else 0
+                                open_trade_entry_fees = 0.0
+                                open_trade_net_pnl = 0.0
                         cumulative_fees += fee
                         orders.append(SimulatedOrder(
                             signal.signal_id, signal.decided_at, candle.opened_at,
@@ -174,10 +247,14 @@ def run_event_driven_backtest(
 
         market_value = units * candle.close
         unrealized = 0.0 if average_entry is None else (candle.close - average_entry) * units
+        equity = cash + market_value
+        drawdown = max(0.0, (session_start_equity - equity) / session_start_equity)
+        session_max_drawdown = max(session_max_drawdown, drawdown)
+        max_session_drawdown = max(max_session_drawdown, session_max_drawdown)
         snapshots.append(PortfolioSnapshot(
             candle.closed_at, cash, units, average_entry, candle.close,
-            market_value, cash + market_value, realized_pnl, unrealized,
-            cumulative_fees,
+            market_value, equity, realized_pnl, unrealized, cumulative_fees,
+            session_id, drawdown, consecutive_losses,
         ))
 
         history = tuple(candles[: index + 1])
@@ -201,4 +278,5 @@ def run_event_driven_backtest(
         tuple(orders), tuple(snapshots), cash, units,
         snapshots[-1].equity, cumulative_fees,
         sum(order.status is OrderStatus.REJECTED for order in orders),
+        max_session_drawdown, closed_trades, consecutive_losses,
     )
