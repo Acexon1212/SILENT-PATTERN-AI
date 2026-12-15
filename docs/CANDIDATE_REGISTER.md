@@ -31,3 +31,14 @@ No candidate becomes an approved dependency merely because it is registered. Eac
 5. Independent cost-aware out-of-sample validation only if a profitability claim is ever proposed and explicitly approved.
 
 A tool may be used as a research reference without copying its source. Restrictive licences must be respected. No candidate has been removed from the register.
+
+
+## Additional candidate #17 — pivot points
+
+| # | Candidate | Area | Current disposition | Key verification required |
+|---:|---|---|---|---|
+| 17 | [QuanTAlib](https://github.com/mihakralj/QuanTAlib) | Classic, Fibonacci, Camarilla, Woodie, DeMark and extended pivot-point indicators | SELECTED FOR TECHNICAL EVALUATION; NOT YET AN APPROVED DEPENDENCY | Apache-2.0; verify Python API/output shape, exact formulas, completed-period boundaries, no-lookahead semantics and independent parity tests before integration. |
+
+Research references (not approved runtime dependencies):
+- [mtdata-mcp](https://github.com/emerzon/mtdata-mcp): strong documented pivot + MTF S/R + confluence workflow and as-of support, but Windows/MT5 dependent and includes live order-placement tools; reference its read-only level methodology only.
+- [Bipins.Trading](https://github.com/bipindra/Bipins.Trading): pivot families plus ATR sizing and strategy engine, but C#/.NET; secondary reference only.
