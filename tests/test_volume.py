@@ -40,7 +40,6 @@ def test_detects_elevated_tick_activity_without_calling_it_traded_volume():
 
 def test_provider_volume_and_tick_volume_are_never_mixed():
     rows = candles([0, 0, 500], measure="tick_volume")
-    rows[0] = Candle(**{**rows[0].__dict__}) if hasattr(rows[0], "__dict__") else rows[0]
     # Provider-reported zeroes are distinct from the available tick-count series.
     rows = [
         Candle(
