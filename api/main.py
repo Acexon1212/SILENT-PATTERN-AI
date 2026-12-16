@@ -85,13 +85,13 @@ def timeframe_seconds(timeframe: str) -> int:
         raise HTTPException(status_code=422, detail="Unsupported timeframe.")
 
 
-@app.get("/healthz")
 def archive_provider_matches(rows, expected_provider: str) -> bool:
     """Prevent cross-provider candle mixing across the multi-timeframe scan."""
     providers = {item.provider for item in rows}
     return bool(rows) and len(providers) == 1 and providers == {expected_provider}
 
 
+@app.get("/healthz")
 def healthz():
     configured = bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY)
     return {"status": "ok" if configured else "configuration_required", "service": "silent-pattern-ai-api"}
