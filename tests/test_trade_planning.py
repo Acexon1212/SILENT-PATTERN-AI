@@ -30,7 +30,7 @@ def test_trading_styles_use_required_timeframe_pairings():
         "bias": "1h", "structure": "15m", "entry": "5m", "pivot": "15m"
     }
     assert STYLE_TIMEFRAMES["FAST_SCALPING"] == {
-        "bias": "15m", "structure": "5m", "entry": "1m", "pivot": "15m"
+        "bias": "15m", "structure": "5m", "entry": "1m", "pivot": "5m"
     }
     assert STYLE_TIMEFRAMES["SLOWER_INTRADAY"] == {
         "bias": "1d", "structure": "4h", "entry": "30m", "pivot": "4h"
@@ -49,12 +49,17 @@ def test_pivot_families_include_all_five_requested_methods():
     assert all(row["period"] == "DAILY" for row in levels)
 
 
-def test_fast_scalping_builds_intraday_pivots_separately_from_daily_context():
+def test_fast_scalping_builds_5m_operative_pivots_and_keeps_15m_daily_context():
     as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
-    intraday = Candle(
+    operative_5m = Candle(
+        symbol="EURUSD", timeframe="5m",
+        opened_at=as_of - timedelta(minutes=5), closed_at=as_of,
+        open=1.10, high=1.105, low=1.095, close=1.102,
+    )
+    context_15m = Candle(
         symbol="EURUSD", timeframe="15m",
         opened_at=as_of - timedelta(minutes=15), closed_at=as_of,
-        open=1.10, high=1.105, low=1.095, close=1.102,
+        open=1.10, high=1.108, low=1.092, close=1.103,
     )
     daily = [
         Candle(
@@ -68,11 +73,13 @@ def test_fast_scalping_builds_intraday_pivots_separately_from_daily_context():
     ]
     levels = build_style_pivot_levels(
         style="FAST_SCALPING",
-        candles_by_timeframe={"15m": [intraday], "1d": daily},
+        candles_by_timeframe={"5m": [operative_5m], "15m": [context_15m], "1d": daily},
         as_of=as_of,
     )
-    assert {row["period"] for row in levels} == {
-        "INTRADAY_15M", "DAILY", "WEEKLY"
+    periods = {row["period"] for row in levels}
+    assert periods == {"INTRADAY_5M", "INTRADAY_15M", "DAILY", "WEEKLY"}
+    assert {row["family"] for row in levels if row["period"] == "INTRADAY_5M"} == {
+        "CLASSIC", "FIBONACCI", "CAMARILLA", "WOODIE", "DEMARK"
     }
     assert {row["family"] for row in levels if row["period"] == "INTRADAY_15M"} == {
         "CLASSIC", "FIBONACCI", "CAMARILLA", "WOODIE", "DEMARK"
