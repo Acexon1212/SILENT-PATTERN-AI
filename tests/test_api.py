@@ -1,7 +1,7 @@
 import sys
 from importlib import import_module
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
