@@ -5,7 +5,7 @@ claim strategy profitability and never authorizes order execution.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from math import isfinite
@@ -13,6 +13,7 @@ from math import isfinite
 from .market_structure import MarketStructureResult
 from .models import Candle
 from .pivot_points import PivotMethod, calculate_pivot_levels
+from .pattern_signal import backtest_record_qualifies
 
 STYLE_TIMEFRAMES = {
     "CLASSIC_INTRADAY": {"bias": "1h", "structure": "15m", "entry": "5m", "pivot": "15m"},
@@ -257,8 +258,11 @@ def build_style_trade_plan(
     patterns: Sequence[dict[str, object]],
     pivot_levels: Sequence[dict[str, object]],
     stale_timeframes: set[str] | None = None,
+    validation_registry: Mapping[str, Mapping[str, object]] | None = None,
+    pivot_confluence_score: float | None = None,
+    minimum_pivot_confluence: float = 50.0,
 ) -> dict[str, object]:
-    """Build a conditional plan using style-matched local pivots and macro targets."""
+    """Build a conditional plan only from validated patterns and pivot confluence."""
     normalized = style.upper()
     config = STYLE_TIMEFRAMES.get(normalized)
     if config is None:
@@ -285,15 +289,36 @@ def build_style_trade_plan(
             "timeframes": config, "mtf": {"bias": bias, "structure": structure},
             "pivot_levels": list(pivot_levels),
         }
+    if pivot_confluence_score is None or not isfinite(pivot_confluence_score) or (
+        pivot_confluence_score < minimum_pivot_confluence
+    ):
+        return {
+            "status": "WAIT",
+            "reason": (
+                "Multi-timeframe pivot confluence is below "
+                + str(minimum_pivot_confluence)
+                + "/100 or has not been assessed; no conditional plan is issued."
+            ),
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "pivot_confluence_score": pivot_confluence_score,
+            "pivot_levels": list(pivot_levels),
+        }
+    registry = validation_registry or {}
     candidates = [
         pattern for pattern in patterns
-        if pattern.get("direction") == bias and pattern.get("status") in {"CONFIRMED", "ACTIVE"}
+        if pattern.get("direction") == bias
+        and pattern.get("status") in {"CONFIRMED", "ACTIVE"}
+        and backtest_record_qualifies(registry.get(str(pattern.get("type", "")).upper()))
     ]
     if not candidates:
         return {
             "status": "WAIT",
-            "reason": "No confirmed closed-candle entry pattern agrees with the higher-timeframe bias.",
+            "reason": (
+                "No matching pattern family has passed the reproducible strategy-backtest gate. "
+                "Unvalidated detector findings remain provisional and cannot create a trade plan."
+            ),
             "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "pivot_confluence_score": pivot_confluence_score,
             "pivot_levels": list(pivot_levels),
         }
     entry_candles = list(candles_by_timeframe[config["entry"]])
@@ -439,6 +464,7 @@ def build_style_trade_plan(
         "entry_pattern": candidates[0].get("name"),
         "pivot_families": sorted({str(row["family"]) for row in local_pivots}),
         "pivot_primary_period": primary_period,
+        "pivot_confluence_score": round(float(pivot_confluence_score), 2),
         "pivot_context_periods": sorted({
             str(row.get("period")) for row in pivot_levels
             if row.get("period") in {"DAILY", "WEEKLY"}
