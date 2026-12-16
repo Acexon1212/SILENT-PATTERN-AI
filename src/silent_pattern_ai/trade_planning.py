@@ -6,7 +6,7 @@ claim strategy profitability and never authorizes order execution.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from math import isfinite
 
@@ -66,7 +66,7 @@ def _previous_completed_week(
     """Build a prior completed UTC week only when its daily coverage is adequate."""
     utc_as_of = as_of.astimezone(UTC)
     current_week = utc_as_of.date() - timedelta(days=utc_as_of.weekday())
-    weeks: dict[datetime.date, list[Candle]] = {}
+    weeks: dict[date, list[Candle]] = {}
     for candle in _closed_at(daily_candles, as_of):
         day = candle.opened_at.astimezone(UTC).date()
         week_start = day - timedelta(days=day.weekday())
@@ -148,6 +148,11 @@ def build_pivot_confluence_score(
     """Return an auditable 0–100 evidence score; this is not a win probability."""
     atr = _atr_value(entry_candles)
     primary_period = f"INTRADAY_{pivot_timeframe.upper()}"
+    if bias.upper() not in {"BULLISH", "BEARISH"}:
+        return {
+            "score": 0, "state": "WAIT_CONTEXT", "primary_period": primary_period,
+            "reason": "No stable higher-timeframe directional bias is available.",
+        }
     if atr is None or current_price <= 0:
         return {
             "score": 0, "state": "WAIT_DATA", "primary_period": primary_period,
