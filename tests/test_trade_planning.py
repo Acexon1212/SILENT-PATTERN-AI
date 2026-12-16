@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
-from silent_pattern_ai.market_structure import analyze_market_structure
+from silent_pattern_ai.market_structure import (
+    MarketStructureResult, SwingPoint, analyze_market_structure,
+)
 from silent_pattern_ai.models import Candle
 from silent_pattern_ai.trade_planning import (
     STYLE_TIMEFRAMES,
@@ -231,3 +233,76 @@ def test_multi_timeframe_pivot_score_counts_supporting_periods_once():
     assert result["components"]["daily_weekly_context"] > 0
 
 
+
+def test_conditional_plan_requires_strategy_backtest_validated_pattern():
+    as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    frames = {
+        "1h": 60, "15m": 15, "5m": 5,
+    }
+    candles_by_timeframe = {}
+    for timeframe, minutes in frames.items():
+        candles_by_timeframe[timeframe] = [
+            Candle(
+                symbol="EURUSD", timeframe=timeframe,
+                opened_at=as_of - timedelta(minutes=(20 - index) * minutes),
+                closed_at=as_of - timedelta(minutes=(19 - index) * minutes),
+                open=1.095, high=1.100, low=1.090, close=1.096,
+            )
+            for index in range(20)
+        ]
+    pivot = datetime(2026, 12, 16, 11, 30, tzinfo=UTC)
+    swings = (
+        SwingPoint("HIGH", 1.15, pivot, pivot, 10),
+        SwingPoint("LOW", 1.05, pivot, pivot, 11),
+    )
+    structures = {
+        timeframe: MarketStructureResult(
+            symbol="EURUSD", timeframe=timeframe, as_of=as_of,
+            swings=swings if timeframe == "5m" else (),
+            breaks=(), equal_levels=(), sweeps=(), zones=(),
+            regime="BULLISH", displacements=(), limitations=(),
+        )
+        for timeframe in frames
+    }
+    patterns = [{
+        "type": "CANDLESTICK", "direction": "BULLISH", "status": "CONFIRMED",
+        "name": "Bullish Engulfing",
+    }]
+    result = build_style_trade_plan(
+        style="CLASSIC_INTRADAY",
+        candles_by_timeframe=candles_by_timeframe,
+        structures=structures, patterns=patterns,
+        pivot_levels=[
+            {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "S1", "price": 1.09}
+        ],
+        pivot_confluence_score=80,
+    )
+    assert result["status"] == "WAIT"
+    assert "strategy-backtest gate" in result["reason"]
+
+
+def test_conditional_plan_requires_minimum_multi_timeframe_pivot_score():
+    as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    frames = {"1h": 60, "15m": 15, "5m": 5}
+    candles_by_timeframe = {
+        timeframe: [
+            Candle(
+                symbol="EURUSD", timeframe=timeframe,
+                opened_at=as_of - timedelta(minutes=(20 - index) * minutes),
+                closed_at=as_of - timedelta(minutes=(19 - index) * minutes),
+                open=1.095, high=1.100, low=1.090, close=1.096,
+            )
+            for index in range(20)
+        ]
+        for timeframe, minutes in frames.items()
+    }
+    result = build_style_trade_plan(
+        style="CLASSIC_INTRADAY",
+        candles_by_timeframe=candles_by_timeframe,
+        structures={}, patterns=[{
+            "type": "CANDLESTICK", "direction": "BULLISH", "status": "CONFIRMED"
+        }],
+        pivot_levels=[], pivot_confluence_score=49,
+    )
+    assert result["status"] == "WAIT"
+    assert "below 50" in result["reason"]
