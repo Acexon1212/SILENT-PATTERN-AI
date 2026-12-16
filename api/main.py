@@ -369,6 +369,7 @@ def scan_patterns(
         style=trading_style, candles_by_timeframe=candles_by_timeframe,
         structures=structures_by_timeframe, patterns=validated_trade_patterns,
         pivot_levels=pivot_levels, stale_timeframes=stale_timeframes,
+        validation_registry=validated_pattern_registry,
         pivot_confluence_score=float(pivot_score.get("score", 0)),
     )
     plan_attached = False
