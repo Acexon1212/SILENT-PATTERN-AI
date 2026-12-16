@@ -18,9 +18,10 @@ from silent_pattern_ai.pattern_signal import build_evidence_meter
 from silent_pattern_ai.supabase_archive import SupabaseArchiveError, SupabaseArchiveReader
 from silent_pattern_ai.trade_planning import (
     STYLE_TIMEFRAMES,
+    build_pivot_confluence_score,
+    build_style_pivot_levels,
     build_style_trade_plan,
     calculate_market_context,
-    calculate_pivot_families,
 )
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -288,22 +289,26 @@ def scan_patterns(
             "weight": 0.75 * max(0.15, 1.0 - distance / proximity_radius),
         })
 
-    daily_rows = archives.get("1d", [])
-    pivot_levels = calculate_pivot_families(daily_rows[-1].candle) if daily_rows else []
+    pivot_levels = build_style_pivot_levels(
+        style=trading_style,
+        candles_by_timeframe=candles_by_timeframe,
+        as_of=as_of,
+    )
     for level in pivot_levels:
         price = float(level["price"])
         distance = abs(current_price - price)
         if distance <= proximity_radius * 2:
-            is_support = str(level["level"]).startswith("S")
+            kind = "SUPPORT" if price < current_price else "RESISTANCE"
             pivot_zones.append({
-                "kind": "SUPPORT" if is_support else "RESISTANCE",
+                "kind": kind,
                 "family": level["family"], "level": level["level"],
+                "period": level.get("period"),
+                "source_timeframe": level.get("source_timeframe"),
                 "lower": price, "upper": price, "midpoint": price,
-                "bias": ("BULLISH" if current_price >= price else "BEARISH")
-                        if is_support else
-                        ("BEARISH" if current_price <= price else "BULLISH"),
+                "bias": "BULLISH" if kind == "SUPPORT" else "BEARISH",
                 "distance_fraction": distance / current_price,
-                "weight": 0.55 * max(0.1, 1.0 - distance / (proximity_radius * 2)),
+                "weight": (0.65 if level.get("period", "").startswith("INTRADAY_") else 0.4)
+                          * max(0.1, 1.0 - distance / (proximity_radius * 2)),
             })
 
     evidence_meter = build_evidence_meter(
@@ -316,6 +321,27 @@ def scan_patterns(
         style=trading_style, candles_by_timeframe=candles_by_timeframe,
         structures=structures_by_timeframe, patterns=patterns,
         pivot_levels=pivot_levels, stale_timeframes=stale_timeframes,
+    )
+    bias_structure = structures_by_timeframe.get(style_frames["bias"])
+    bias_direction = (
+        bias_structure.breaks[-1].direction
+        if bias_structure and bias_structure.breaks
+        else bias_structure.regime if bias_structure else "UNKNOWN"
+    )
+    setup_structure = structures_by_timeframe.get(style_frames["structure"])
+    setup_direction = (
+        setup_structure.breaks[-1].direction
+        if setup_structure and setup_structure.breaks
+        else setup_structure.regime if setup_structure else "UNKNOWN"
+    )
+    pivot_score = build_pivot_confluence_score(
+        current_price=current_price,
+        entry_candles=candles,
+        bias=bias_direction,
+        pivot_levels=pivot_levels,
+        patterns=patterns,
+        structure_direction=setup_direction,
+        pivot_timeframe=style_frames["pivot"],
     )
     plan_attached = False
     for pattern in patterns:
@@ -359,7 +385,9 @@ def scan_patterns(
         "mixed_sources": False,
         "directional_meter": {**evidence_meter, "position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},
         "pivot_zones": pivot_zones,
+        "pivot_primary_timeframe": style_frames["pivot"],
         "pivot_levels": pivot_levels,
+        "pivot_score": pivot_score,
         "market_context": market_context,
         "trade_plan": trade_plan,
         "pattern_signal": pattern_signal,
