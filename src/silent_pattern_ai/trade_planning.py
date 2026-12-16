@@ -259,10 +259,11 @@ def build_style_trade_plan(
     pivot_levels: Sequence[dict[str, object]],
     stale_timeframes: set[str] | None = None,
     validation_registry: Mapping[str, Mapping[str, object]] | None = None,
+    validated_pattern_signal: bool = False,
     pivot_confluence_score: float | None = None,
     minimum_pivot_confluence: float = 50.0,
 ) -> dict[str, object]:
-    """Build a conditional plan only from validated patterns and pivot confluence."""
+    """Build a conditional plan or a clearly separated provisional research plan."""
     normalized = style.upper()
     config = STYLE_TIMEFRAMES.get(normalized)
     if config is None:
@@ -308,19 +309,21 @@ def build_style_trade_plan(
         pattern for pattern in patterns
         if pattern.get("direction") == bias
         and pattern.get("status") in {"CONFIRMED", "ACTIVE"}
-        and backtest_record_qualifies(registry.get(str(pattern.get("type", "")).upper()))
     ]
     if not candidates:
         return {
             "status": "WAIT",
-            "reason": (
-                "No matching pattern family has passed the reproducible strategy-backtest gate. "
-                "Unvalidated detector findings remain provisional and cannot create a trade plan."
-            ),
+            "reason": "No confirmed closed-candle entry pattern agrees with the higher-timeframe bias.",
             "timeframes": config, "mtf": {"bias": bias, "structure": structure},
             "pivot_confluence_score": pivot_confluence_score,
             "pivot_levels": list(pivot_levels),
         }
+    validated_candidates = [
+        pattern for pattern in candidates
+        if backtest_record_qualifies(registry.get(str(pattern.get("type", "")).upper()))
+    ]
+    qualified = bool(validated_pattern_signal and validated_candidates)
+    plan_status = "CONDITIONAL" if qualified else "PROVISIONAL"
     entry_candles = list(candles_by_timeframe[config["entry"]])
     current = entry_candles[-1].close
     atr = _atr_value(entry_candles)
@@ -457,11 +460,15 @@ def build_style_trade_plan(
             "timeframes": config, "mtf": {"bias": bias, "structure": structure},
         }
     return {
-        "status": "CONDITIONAL", "direction": bias, "entry": current, "tp1": tp1,
+        "status": plan_status, "direction": bias, "entry": current, "tp1": tp1,
         "tp2": tp2, "sl": stop, "risk_reward_1": round(rr1, 2),
         "risk_reward_2": round(rr2, 2), "timeframes": config,
         "mtf": {"bias": bias, "structure": structure, "entry": bias},
         "entry_pattern": candidates[0].get("name"),
+        "validated_pattern_families": sorted({
+            str(pattern.get("type")) for pattern in validated_candidates
+        }),
+        "signal_qualification": "STRATEGY_BACKTEST_VALIDATED" if qualified else "PROVISIONAL_ONLY",
         "pivot_families": sorted({str(row["family"]) for row in local_pivots}),
         "pivot_primary_period": primary_period,
         "pivot_confluence_score": round(float(pivot_confluence_score), 2),
@@ -472,8 +479,9 @@ def build_style_trade_plan(
         "premium_discount": {"location": location, "equilibrium": equilibrium,
                              "high": dealing_high, "low": dealing_low},
         "note": (
-            f"Conditional research levels from {config['pivot']} pivots, confirmed entry structure "
-            "and optional daily/weekly context. Not orders or validated strategy performance."
+            f"{'Backtest-qualified conditional' if qualified else 'PROVISIONAL / NOT STRATEGY-VALIDATED'} "
+            f"research levels from {config['pivot']} pivots, confirmed entry structure and "
+            "available multi-timeframe context. These are not orders or a performance claim."
         ),
     }
 
