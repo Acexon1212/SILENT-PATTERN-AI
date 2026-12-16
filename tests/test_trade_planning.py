@@ -1,7 +1,9 @@
 from datetime import UTC, datetime, timedelta
 
 from silent_pattern_ai.market_structure import (
-    MarketStructureResult, SwingPoint, analyze_market_structure,
+    MarketStructureResult,
+    SwingPoint,
+    analyze_market_structure,
 )
 from silent_pattern_ai.models import Candle
 from silent_pattern_ai.trade_planning import (
