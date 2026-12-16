@@ -335,7 +335,7 @@ def scan_patterns(
     )
     pattern_signal = build_pattern_signal(
         patterns, validated_pattern_registry,
-        stale=stale or bool(stale_timeframes), candle_count=len(candles),
+        stale=stale or required_stale, candle_count=len(candles),
     )
     market_context = calculate_market_context(candles, structure)
     bias_structure = structures_by_timeframe.get(style_frames["bias"])
