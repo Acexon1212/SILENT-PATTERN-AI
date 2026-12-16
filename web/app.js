@@ -548,8 +548,9 @@ async function runPatternScan() {
 }
 
 async function chooseSeries() {
-  if (!seriesIndex.length) return;
-  const symbol = (instrumentFilter?.value || seriesIndex[0].symbol).trim().toUpperCase();
+  if (!seriesIndex.length && !coreCatalogue.length) return;
+  const symbol = (instrumentFilter?.value || coreCatalogue[0]?.symbol || seriesIndex[0]?.symbol || "").trim().toUpperCase();
+  if (!symbol) return;
   const selectedStyle = tradingStyleFilter?.value || "CLASSIC_INTRADAY";
   const timeframe = STYLE_FRAMES[selectedStyle]?.entry || "5m";
   return loadCandles(symbol, timeframe);
