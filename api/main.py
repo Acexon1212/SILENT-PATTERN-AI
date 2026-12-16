@@ -15,7 +15,6 @@ from silent_pattern_ai.harmonics import detect_harmonic_patterns
 from silent_pattern_ai.institutional import detect_fair_value_gaps, detect_order_blocks
 from silent_pattern_ai.market_structure import analyze_market_structure
 from silent_pattern_ai.pattern_signal import (
-    backtest_record_qualifies,
     build_evidence_meter,
     build_pattern_signal,
 )
