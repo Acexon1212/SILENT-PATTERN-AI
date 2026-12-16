@@ -359,17 +359,12 @@ def scan_patterns(
         structure_direction=setup_direction,
         pivot_timeframe=style_frames["pivot"],
     )
-    validated_trade_patterns = [
-        pattern for pattern in patterns
-        if backtest_record_qualifies(
-            validated_pattern_registry.get(str(pattern.get("type", "")).upper())
-        )
-    ]
     trade_plan = build_style_trade_plan(
         style=trading_style, candles_by_timeframe=candles_by_timeframe,
-        structures=structures_by_timeframe, patterns=validated_trade_patterns,
+        structures=structures_by_timeframe, patterns=patterns,
         pivot_levels=pivot_levels, stale_timeframes=stale_timeframes,
         validation_registry=validated_pattern_registry,
+        validated_pattern_signal=pattern_signal.get("position") in {"BUY", "SELL"},
         pivot_confluence_score=float(pivot_score.get("score", 0)),
     )
     plan_attached = False
