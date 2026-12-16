@@ -38,7 +38,11 @@ const authBadge = byId("connection-badge");
 const instrumentFilter = byId("instrument-filter");
 const timeframeFilter = byId("timeframe-filter");
 const tradingStyleFilter = byId("trading-style-filter");
-const STYLE_FRAMES = { CLASSIC_INTRADAY: { bias: "1h", structure: "15m", entry: "5m" }, FAST_SCALPING: { bias: "15m", structure: "5m", entry: "1m" }, SLOWER_INTRADAY: { bias: "1d", structure: "4h", entry: "30m" } };
+const STYLE_FRAMES = {
+  CLASSIC_INTRADAY: { bias: "1h", structure: "15m", entry: "5m", pivot: "15m" },
+  FAST_SCALPING: { bias: "15m", structure: "5m", entry: "1m", pivot: "15m" },
+  SLOWER_INTRADAY: { bias: "1d", structure: "4h", entry: "30m", pivot: "4h" },
+};
 let currentUserId = null;
 let archiveChannel = null;
 let activeSeries = null;
@@ -337,6 +341,14 @@ function renderPatternMeter(result) {
   const fresh = result?.status === "ANALYZED" && Number(result?.candle_count) >= 20;
   const score = fresh && Number.isFinite(Number(supplied.score)) ? Number(supplied.score) : 0;
   const position = fresh ? (supplied.position || "WAIT / UNASSESSED") : "WAIT / UNASSESSED";
+  const displayPosition = ({
+    "STRONG BUY": "STRONG BULLISH EVIDENCE",
+    "BUY": "BULLISH EVIDENCE",
+    "STRONG SELL": "STRONG BEARISH EVIDENCE",
+    "SELL": "BEARISH EVIDENCE",
+    "NEUTRAL": "BALANCED EVIDENCE",
+    "WAIT / UNASSESSED": "WAIT / UNASSESSED",
+  })[position] || position;
   const classes = {
     "STRONG SELL": "meter-reading-strong-sell", "SELL": "meter-reading-sell",
     "NEUTRAL": "meter-reading-neutral", "BUY": "meter-reading-buy",
@@ -348,7 +360,7 @@ function renderPatternMeter(result) {
     meter.setAttribute("aria-label", position + ", score " + score);
     meter.dataset.evidenceState = supplied.evidence_state || "NO_EVIDENCE";
   }
-  if (positionNode) positionNode.textContent = position + (fresh && Math.abs(score) > 0 ? " · " + score.toFixed(0) : "");
+  if (positionNode) positionNode.textContent = displayPosition + (fresh && Math.abs(score) > 0 ? " · " + score.toFixed(0) : "");
   if (reasonNode) reasonNode.textContent = supplied.reason || "Waiting for fresh closed-candle pattern or pivot-zone evidence.";
   if (statusNode) {
     const state = fresh ? (supplied.evidence_state || "NO EVIDENCE") : "WAIT";
@@ -366,12 +378,19 @@ function renderPatternTradePlan(pattern) {
   setText("pattern-plan-tp1", valid ? formatPrice(plan.tp1) : "—");
   setText("pattern-plan-tp2", valid ? formatPrice(plan.tp2) : "—");
   setText("pattern-plan-sl", valid ? formatPrice(plan.sl) : "—");
-  setText("pattern-plan-note", valid
-    ? "Entry from latest confirmed close; SL and targets from confirmed swing structure. " +
+  const pivotScore = activeScan?.pivot_score;
+  const scoreNote = pivotScore
+    ? " Pivot confluence " + Number(pivotScore.score).toFixed(0) + "/100 (" +
+      (pivotScore.state || "UNASSESSED") + "); heuristic evidence, not a probability or backtest."
+    : "";
+  setText("pattern-plan-note", (valid
+    ? "Entry from latest confirmed close; buffered SL and targets from confirmed structure / pivot levels. " +
       "R:R TP1 " + plan.risk_reward_1 + ":1 · TP2 " + plan.risk_reward_2 +
-      ":1. MTF " + Object.values(plan.timeframes || {}).join(" / ") + ". Pivot families: " +
-      (plan.pivot_families || []).join(", ") + ". Conditional research levels, not orders."
-    : (plan?.reason || "No valid confirmed multi-timeframe, pivot and structural geometry. Entry, TP1, TP2 and SL remain unavailable."));
+      ":1. MTF " + Object.values(plan.timeframes || {}).join(" / ") + ". Operative pivots: " +
+      (plan.pivot_primary_period || activeScan?.pivot_primary_timeframe || "—") +
+      ". Pivot families: " + (plan.pivot_families || []).join(", ") +
+      ". Daily/weekly levels are context and target references. Conditional research levels, not orders."
+    : (plan?.reason || "No valid confirmed multi-timeframe, pivot and structural geometry. Entry, TP1, TP2 and SL remain unavailable.")) + scoreNote);
 
   const mtfNode = byId("pattern-mtf-status");
   if (mtfNode) {
@@ -399,20 +418,45 @@ function renderPatternTradePlan(pattern) {
   if (pivotNode) {
     pivotNode.replaceChildren();
     const levels = activeScan?.pivot_levels || [];
-    const families = [...new Set(levels.map(level => level.family))];
-    for (const family of families) {
+    const keys = [...new Set(levels.map(level => (level.period || "UNSPECIFIED") + "|" + level.family))];
+    const levelOrder = ["P", "S1", "R1", "S2", "R2", "S3", "R3", "S4", "R4"];
+    keys.sort((a, b) => {
+      const order = period => period.startsWith("INTRADAY_") ? 0 : period === "DAILY" ? 1 : 2;
+      return order(a.split("|")[0]) - order(b.split("|")[0]) || a.localeCompare(b);
+    });
+    for (const key of keys) {
+      const [period, family] = key.split("|");
       const group = document.createElement("div");
       group.className = "pivot-family";
       const name = document.createElement("strong");
-      name.textContent = family;
+      name.textContent = period.replace("INTRADAY_", "") + " · " + family;
       const values = document.createElement("span");
-      values.textContent = levels.filter(level => level.family === family &&
-        ["P", "S1", "R1"].includes(level.level))
+      values.textContent = levels.filter(level => (level.period || "UNSPECIFIED") === period &&
+        level.family === family)
+        .sort((a, b) => levelOrder.indexOf(a.level) - levelOrder.indexOf(b.level))
         .map(level => level.level + " " + formatPrice(level.price)).join(" · ");
       group.append(name, values);
       pivotNode.appendChild(group);
     }
-    if (!levels.length) pivotNode.textContent = "Daily pivot levels unavailable; no pivot-based plan can qualify.";
+    if (!levels.length) {
+      pivotNode.textContent = "No completed style-matched pivot source is available. Macro daily/weekly pivots cannot substitute for the selected execution-style pivot.";
+    }
+  }
+  const pivotScoreNode = byId("pattern-pivot-score");
+  if (pivotScoreNode) {
+    const score = activeScan?.pivot_score;
+    pivotScoreNode.replaceChildren();
+    const value = document.createElement("strong");
+    value.textContent = score && Number.isFinite(Number(score.score))
+      ? Number(score.score).toFixed(0) + " / 100 · " + (score.state || "UNASSESSED")
+      : "WAIT / UNASSESSED";
+    const detail = document.createElement("span");
+    detail.textContent = score?.components
+      ? Object.entries(score.components).map(([key, points]) =>
+          key.replaceAll("_", " ") + " " + Number(points).toFixed(0)
+        ).join(" · ") + " — " + (score.methodology || "Evidence score only.")
+      : (score?.reason || "Waiting for verified style-specific pivots, patterns and structure.");
+    pivotScoreNode.append(value, detail);
   }
 
   const contextNode = byId("pattern-market-context");
