@@ -379,9 +379,14 @@ function renderPatternMeter(result) {
 
 function renderPatternTradePlan(pattern) {
   const plan = pattern?.trade_plan || ((!pattern || activeScan?.trade_plan?.status !== "CONDITIONAL") ? activeScan?.trade_plan : null);
-  const valid = Boolean(plan && plan.status === "CONDITIONAL" &&
+  const valid = Boolean(plan &&
+    ["CONDITIONAL", "PROVISIONAL"].includes(plan.status) &&
     [plan.entry, plan.tp1, plan.tp2, plan.sl].every(value => Number.isFinite(Number(value))));
-  setText("pattern-plan-status", valid ? "CONDITIONAL · " + (plan.direction || "DIRECTION") : "WAIT / UNASSESSED");
+  const qualified = valid && plan.status === "CONDITIONAL";
+  setText("pattern-plan-status", qualified
+    ? "CONDITIONAL · " + (plan.direction || "DIRECTION")
+    : valid ? "PROVISIONAL · NOT VALIDATED · " + (plan.direction || "DIRECTION")
+      : "WAIT / UNASSESSED");
   setText("pattern-plan-entry", valid ? formatPrice(plan.entry) : "—");
   setText("pattern-plan-tp1", valid ? formatPrice(plan.tp1) : "—");
   setText("pattern-plan-tp2", valid ? formatPrice(plan.tp2) : "—");
@@ -397,7 +402,10 @@ function renderPatternTradePlan(pattern) {
       ":1. MTF " + Object.values(plan.timeframes || {}).join(" / ") + ". Operative pivots: " +
       (plan.pivot_primary_period || activeScan?.pivot_primary_timeframe || "—") +
       ". Pivot families: " + (plan.pivot_families || []).join(", ") +
-      ". Daily/weekly levels are context and target references. Conditional research levels, not orders."
+      ". Daily/weekly levels are context and target references. " +
+      (qualified
+        ? "Backtest-qualified conditional research levels; not orders."
+        : "PROVISIONAL RESEARCH LEVELS ONLY: no qualifying strategy-backtest record has authorized this pattern. Do not treat these levels as a qualified trade signal or order.")
     : (plan?.reason || "No valid confirmed multi-timeframe, pivot and structural geometry. Entry, TP1, TP2 and SL remain unavailable.")) + scoreNote);
 
   const mtfNode = byId("pattern-mtf-status");
