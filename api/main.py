@@ -383,7 +383,7 @@ def scan_patterns(
     plan_attached = False
     for pattern in patterns:
         pattern["trade_plan"] = (
-            trade_plan if not plan_attached and trade_plan.get("status") == "CONDITIONAL"
+            trade_plan if not plan_attached and trade_plan.get("status") in {"CONDITIONAL", "PROVISIONAL"}
             and pattern.get("direction") == trade_plan.get("direction")
             and pattern.get("status") in {"CONFIRMED", "ACTIVE"} else None
         )
