@@ -311,8 +311,13 @@ def scan_patterns(
                           * max(0.1, 1.0 - distance / (proximity_radius * 2)),
             })
 
+    required_stale = any(
+        frame in stale_timeframes
+        for frame in {style_frames["bias"], style_frames["structure"],
+                      style_frames["entry"], style_frames["pivot"]}
+    )
     evidence_meter = build_evidence_meter(
-        patterns, pivot_zones, stale=stale or bool(stale_timeframes),
+        patterns, pivot_zones, stale=stale or required_stale,
         candle_count=len(candles), validation_registry=validated_pattern_registry,
     )
     pattern_signal = evidence_meter
