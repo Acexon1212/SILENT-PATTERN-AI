@@ -99,20 +99,22 @@ def build_style_pivot_levels(
     candles_by_timeframe: dict[str, Sequence[Candle]],
     as_of: datetime,
 ) -> list[dict[str, object]]:
-    """Build operative pivots for the selected style plus daily/weekly context.
+    """Build all archived intraday pivot sets plus daily/weekly context.
 
-    FAST_SCALPING uses the prior completed 15m candle as its operative pivot
-    source; daily and weekly pivots remain secondary context/targets.
+    The selected style's configured period is the operative trigger set.
+    Other available intraday periods, daily and weekly remain confluence and
+    target context and cannot substitute for the operative set.
     """
     config = STYLE_TIMEFRAMES.get(style.upper())
     if config is None:
         return []
-    primary_timeframe = config["pivot"]
-    primary_rows = _closed_at(candles_by_timeframe.get(primary_timeframe, ()), as_of)
     levels: list[dict[str, object]] = []
-    if primary_rows:
+    for timeframe in ("1m", "5m", "15m", "30m", "1h", "4h"):
+        rows = _closed_at(candles_by_timeframe.get(timeframe, ()), as_of)
+        if not rows:
+            continue
         levels.extend(calculate_pivot_families(
-            primary_rows[-1], period=f"INTRADAY_{primary_timeframe.upper()}"
+            rows[-1], period=f"INTRADAY_{timeframe.upper()}"
         ))
     daily_rows = _closed_at(candles_by_timeframe.get("1d", ()), as_of)
     if daily_rows:
@@ -145,7 +147,7 @@ def build_pivot_confluence_score(
     structure_direction: str,
     pivot_timeframe: str,
 ) -> dict[str, object]:
-    """Return an auditable 0–100 evidence score; this is not a win probability."""
+    """Return an auditable multi-timeframe 0–100 evidence score, not probability."""
     atr = _atr_value(entry_candles)
     primary_period = f"INTRADAY_{pivot_timeframe.upper()}"
     if bias.upper() not in {"BULLISH", "BEARISH"}:
@@ -166,20 +168,32 @@ def build_pivot_confluence_score(
     ]
     distances = [abs(current_price - float(row["price"])) for row in side]
     nearest = min(distances) if distances else None
-    proximity = 0.0 if nearest is None else max(0.0, 1.0 - nearest / (2.0 * atr)) * 35.0
+    proximity = 0.0 if nearest is None else max(0.0, 1.0 - nearest / (2.0 * atr)) * 30.0
     nearby_local = [
         row for row in side
         if abs(current_price - float(row["price"])) <= 1.5 * atr
     ]
-    family_hits = {str(row.get("family")) for row in nearby_local}
-    family_agreement = min(1.0, len(family_hits) / 3.0) * 20.0
+    primary_families = {str(row.get("family")) for row in nearby_local}
+    family_agreement = min(1.0, len(primary_families) / 3.0) * 20.0
+
+    # Other intraday periods act as independent context. Count each timeframe
+    # once even if several pivot formulas cluster together on that period.
+    context_radius = max(3.0 * atr, current_price * 0.001)
+    intraday_periods = {
+        str(row.get("period")) for row in pivot_levels
+        if str(row.get("period", "")).startswith("INTRADAY_")
+        and row.get("period") != primary_period
+        and (float(row["price"]) < current_price if bullish else float(row["price"]) > current_price)
+        and abs(current_price - float(row["price"])) <= context_radius
+    }
+    intraday_context = min(1.0, len(intraday_periods) / 3.0) * 15.0
     macro_periods = {
         str(row.get("period")) for row in pivot_levels
         if row.get("period") in {"DAILY", "WEEKLY"}
         and (float(row["price"]) < current_price if bullish else float(row["price"]) > current_price)
-        and abs(current_price - float(row["price"])) <= 3.0 * atr
+        and abs(current_price - float(row["price"])) <= context_radius
     }
-    macro_confluence = min(1.0, len(macro_periods) / 2.0) * 15.0
+    macro_context = min(1.0, len(macro_periods) / 2.0) * 10.0
     matching = {
         str(row.get("type")) for row in patterns
         if row.get("direction") == bias and row.get("status") in {"CONFIRMED", "ACTIVE"}
@@ -193,11 +207,12 @@ def build_pivot_confluence_score(
         15.0 * len(matching) / (len(matching) + len(opposing))
         if matching or opposing else 0.0
     )
-    structure_score = 15.0 if structure_direction.upper() == bias.upper() else 0.0
+    structure_score = 10.0 if structure_direction.upper() == bias.upper() else 0.0
     components = {
-        "local_pivot_proximity": round(proximity, 2),
-        "distinct_family_agreement": round(family_agreement, 2),
-        "daily_weekly_context": round(macro_confluence, 2),
+        "operative_pivot_proximity": round(proximity, 2),
+        "operative_family_agreement": round(family_agreement, 2),
+        "other_intraday_pivot_alignment": round(intraday_context, 2),
+        "daily_weekly_context": round(macro_context, 2),
         "confirmed_pattern_alignment": round(pattern_score, 2),
         "market_structure_alignment": structure_score,
     }
@@ -212,16 +227,19 @@ def build_pivot_confluence_score(
         "primary_period": primary_period,
         "atr": round(atr, 10),
         "nearest_local_pivot_distance_atr": round(nearest / atr, 3) if nearest is not None else None,
-        "distinct_local_families": sorted(family_hits),
-        "macro_periods_aligned": sorted(macro_periods),
+        "distinct_operative_families": sorted(primary_families),
+        "aligned_intraday_periods": sorted(intraday_periods),
+        "aligned_macro_periods": sorted(macro_periods),
         "matching_pattern_families": sorted(matching),
         "opposing_pattern_families": sorted(opposing),
         "components": components,
         "methodology": (
-            "Heuristic evidence score, not probability or validated performance. "
-            "Confirmed candles only."
+            "Heuristic multi-timeframe evidence score, not probability or validated performance. "
+            "Confirmed candles only; each supporting timeframe is counted once."
         ),
     }
+
+
 
 def _structure_direction(result: MarketStructureResult | None) -> str:
     if result is None:
