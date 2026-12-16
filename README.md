@@ -6,7 +6,7 @@ A research-first, multi-market pattern recognition and quantitative strategy res
 
 ## Web application
 
-The mobile-first web interface is published at [SILENT-PATTERN-AI](https://acexon1212.github.io/SILENT-PATTERN-AI/). It is a separate application from SILENT CORE and uses CORE's authenticated Supabase candle archive as its intended read-only data source. The web interface is being connected incrementally; a published page does not mean the detector runtime or research workflows are complete.
+The former standalone web interface now redirects to [SILENT CORE Signal Intelligence](https://acexon1212.github.io/SILENT-CORE/?module=patterns). SILENT CORE owns the market terminal, symbol catalogue, authentication and private closed-candle archive. This repository remains the specialist Python detector, research and API service consumed by that integrated workspace; it is not a second market terminal.
 
 ## What the platform is building
 
