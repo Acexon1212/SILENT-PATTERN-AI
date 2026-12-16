@@ -86,6 +86,12 @@ def timeframe_seconds(timeframe: str) -> int:
 
 
 @app.get("/healthz")
+def archive_provider_matches(rows, expected_provider: str) -> bool:
+    """Prevent cross-provider candle mixing across the multi-timeframe scan."""
+    providers = {item.provider for item in rows}
+    return bool(rows) and len(providers) == 1 and providers == {expected_provider}
+
+
 def healthz():
     configured = bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY)
     return {"status": "ok" if configured else "configuration_required", "service": "silent-pattern-ai-api"}
@@ -143,6 +149,7 @@ def scan_patterns(
             "reasons": ["The selected archive series mixes provider/feed sources. No cross-source pattern scan was run."],
         }
 
+    entry_provider = archived[0].provider
     candles = tuple(item.candle for item in archived)
     if not candles:
         return {
@@ -208,6 +215,13 @@ def scan_patterns(
         frame_sources = {(item.provider, item.feed) for item in rows}
         if len(frame_sources) > 1:
             archive_errors[frame] = "This timeframe mixes provider/feed sources."
+            archives[frame] = []
+            continue
+        if not archive_provider_matches(rows, entry_provider):
+            archive_errors[frame] = (
+                "This timeframe uses a different provider from the execution series; "
+                "cross-provider pivot confluence was rejected."
+            )
             archives[frame] = []
             continue
         frame_age = max(0.0, (datetime.now(UTC) - rows[-1].observed_at).total_seconds())
