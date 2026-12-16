@@ -44,8 +44,10 @@ let archiveChannel = null;
 let activeSeries = null;
 let seriesIndex = [];
 let coreCatalogue = [];
+let coreCatalogueFetchedAt = 0;
 
 async function fetchCoreCatalogue() {
+  if (coreCatalogue.length && Date.now() - coreCatalogueFetchedAt < 10 * 60_000) return coreCatalogue;
   const response = await fetch("https://biquote.io/api/symbols?quotedWithinDays=7", {
     headers: { Accept: "application/json" },
     cache: "no-store",
@@ -68,6 +70,7 @@ async function fetchCoreCatalogue() {
     });
   }
   coreCatalogue = [...unique.values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
+  coreCatalogueFetchedAt = Date.now();
   return coreCatalogue;
 }
 let latestCandles = [];
