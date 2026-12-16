@@ -316,3 +316,109 @@ def test_conditional_plan_requires_minimum_multi_timeframe_pivot_score():
     )
     assert result["status"] == "WAIT"
     assert "below 50" in result["reason"]
+
+def test_unvalidated_pattern_can_only_produce_labelled_provisional_levels():
+    as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    frames = {"1h": 60, "15m": 15, "5m": 5}
+    candles_by_timeframe = {
+        timeframe: [
+            Candle(
+                symbol="EURUSD", timeframe=timeframe,
+                opened_at=as_of - timedelta(minutes=(20 - index) * minutes),
+                closed_at=as_of - timedelta(minutes=(19 - index) * minutes),
+                open=1.095, high=1.100, low=1.090, close=1.096,
+            )
+            for index in range(20)
+        ]
+        for timeframe, minutes in frames.items()
+    }
+    pivot_time = as_of - timedelta(minutes=30)
+    entry_swings = (
+        SwingPoint("HIGH", 1.15, pivot_time, pivot_time, 10),
+        SwingPoint("LOW", 1.05, pivot_time, pivot_time, 11),
+    )
+    structures = {
+        timeframe: MarketStructureResult(
+            symbol="EURUSD", timeframe=timeframe, as_of=as_of,
+            swings=entry_swings if timeframe == "5m" else (),
+            breaks=(), equal_levels=(), sweeps=(), zones=(),
+            regime="BULLISH", displacements=(), limitations=(),
+        )
+        for timeframe in frames
+    }
+    levels = [
+        {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "S1", "price": 1.09},
+        {"period": "INTRADAY_15M", "family": "CAMARILLA", "level": "S1", "price": 1.091},
+        {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "R1", "price": 1.12},
+        {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "R2", "price": 1.15},
+        {"period": "DAILY", "family": "CLASSIC", "level": "R1", "price": 1.16},
+        {"period": "WEEKLY", "family": "CLASSIC", "level": "R1", "price": 1.17},
+    ]
+    patterns = [{
+        "type": "CANDLESTICK", "direction": "BULLISH", "status": "CONFIRMED",
+        "name": "Bullish Engulfing",
+    }]
+    provisional = build_style_trade_plan(
+        style="CLASSIC_INTRADAY", candles_by_timeframe=candles_by_timeframe,
+        structures=structures, patterns=patterns, pivot_levels=levels,
+        validation_registry={}, validated_pattern_signal=False,
+        pivot_confluence_score=80,
+    )
+    assert provisional["status"] == "PROVISIONAL"
+    assert provisional["signal_qualification"] == "PROVISIONAL_ONLY"
+    assert all(provisional[key] > 0 for key in ("entry", "tp1", "tp2", "sl"))
+    assert provisional["tp2"] > provisional["tp1"] > provisional["entry"] > provisional["sl"]
+
+
+def test_backtest_qualified_pattern_can_promote_a_provisional_plan():
+    as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    frames = {"1h": 60, "15m": 15, "5m": 5}
+    candles_by_timeframe = {
+        timeframe: [
+            Candle(
+                symbol="EURUSD", timeframe=timeframe,
+                opened_at=as_of - timedelta(minutes=(20 - index) * minutes),
+                closed_at=as_of - timedelta(minutes=(19 - index) * minutes),
+                open=1.095, high=1.100, low=1.090, close=1.096,
+            )
+            for index in range(20)
+        ]
+        for timeframe, minutes in frames.items()
+    }
+    pivot_time = as_of - timedelta(minutes=30)
+    entry_swings = (
+        SwingPoint("HIGH", 1.15, pivot_time, pivot_time, 10),
+        SwingPoint("LOW", 1.05, pivot_time, pivot_time, 11),
+    )
+    structures = {
+        timeframe: MarketStructureResult(
+            symbol="EURUSD", timeframe=timeframe, as_of=as_of,
+            swings=entry_swings if timeframe == "5m" else (),
+            breaks=(), equal_levels=(), sweeps=(), zones=(),
+            regime="BULLISH", displacements=(), limitations=(),
+        )
+        for timeframe in frames
+    }
+    record = {
+        "kind": "STRATEGY_BACKTEST", "closed_trades": 36,
+        "net_expectancy": 0.001, "profit_factor": 1.4,
+        "out_of_sample": True, "costs_included": True,
+        "dataset_id": "eurusd-1m-oos-v1", "report_id": "report-001",
+    }
+    result = build_style_trade_plan(
+        style="CLASSIC_INTRADAY", candles_by_timeframe=candles_by_timeframe,
+        structures=structures,
+        patterns=[{
+            "type": "CANDLESTICK", "direction": "BULLISH", "status": "CONFIRMED",
+            "name": "Bullish Engulfing",
+        }],
+        pivot_levels=[
+            {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "S1", "price": 1.09},
+            {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "R1", "price": 1.12},
+            {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "R2", "price": 1.15},
+        ],
+        validation_registry={"CANDLESTICK": record},
+        validated_pattern_signal=True, pivot_confluence_score=80,
+    )
+    assert result["status"] == "CONDITIONAL"
+    assert result["signal_qualification"] == "STRATEGY_BACKTEST_VALIDATED"
