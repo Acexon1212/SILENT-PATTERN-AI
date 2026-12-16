@@ -4,6 +4,8 @@ from silent_pattern_ai.market_structure import analyze_market_structure
 from silent_pattern_ai.models import Candle
 from silent_pattern_ai.trade_planning import (
     STYLE_TIMEFRAMES,
+    build_pivot_confluence_score,
+    build_style_pivot_levels,
     build_style_trade_plan,
     calculate_market_context,
     calculate_pivot_families,
@@ -21,13 +23,13 @@ def candle(timeframe="1d"):
 
 def test_trading_styles_use_required_timeframe_pairings():
     assert STYLE_TIMEFRAMES["CLASSIC_INTRADAY"] == {
-        "bias": "1h", "structure": "15m", "entry": "5m"
+        "bias": "1h", "structure": "15m", "entry": "5m", "pivot": "15m"
     }
     assert STYLE_TIMEFRAMES["FAST_SCALPING"] == {
-        "bias": "15m", "structure": "5m", "entry": "1m"
+        "bias": "15m", "structure": "5m", "entry": "1m", "pivot": "15m"
     }
     assert STYLE_TIMEFRAMES["SLOWER_INTRADAY"] == {
-        "bias": "1d", "structure": "4h", "entry": "30m"
+        "bias": "1d", "structure": "4h", "entry": "30m", "pivot": "4h"
     }
 
 
@@ -37,6 +39,93 @@ def test_pivot_families_include_all_five_requested_methods():
         "CLASSIC", "FIBONACCI", "CAMARILLA", "WOODIE", "DEMARK"
     }
     assert all(float(row["price"]) > 0 for row in levels)
+    camarilla_pp = next(row["price"] for row in levels
+                        if row["family"] == "CAMARILLA" and row["level"] == "P")
+    assert camarilla_pp == round((1.12 + 1.08 + 1.11) / 3, 10)
+    assert all(row["period"] == "DAILY" for row in levels)
+
+
+def test_fast_scalping_builds_intraday_pivots_separately_from_daily_context():
+    as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    intraday = Candle(
+        symbol="EURUSD", timeframe="15m",
+        opened_at=as_of - timedelta(minutes=15), closed_at=as_of,
+        open=1.10, high=1.105, low=1.095, close=1.102,
+    )
+    daily = [
+        Candle(
+            symbol="EURUSD", timeframe="1d",
+            opened_at=datetime(2026, 12, 7 + index, tzinfo=UTC),
+            closed_at=datetime(2026, 12, 8 + index, tzinfo=UTC),
+            open=1.10, high=1.12 + index * 0.001,
+            low=1.08 - index * 0.001, close=1.11 + index * 0.0005,
+        )
+        for index in range(5)
+    ]
+    levels = build_style_pivot_levels(
+        style="FAST_SCALPING",
+        candles_by_timeframe={"15m": [intraday], "1d": daily},
+        as_of=as_of,
+    )
+    assert {row["period"] for row in levels} == {
+        "INTRADAY_15M", "DAILY", "WEEKLY"
+    }
+    assert {row["family"] for row in levels if row["period"] == "INTRADAY_15M"} == {
+        "CLASSIC", "FIBONACCI", "CAMARILLA", "WOODIE", "DEMARK"
+    }
+
+
+def test_daily_only_levels_do_not_masquerade_as_fast_pivots():
+    as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    daily = [candle("1d")]
+    levels = build_style_pivot_levels(
+        style="FAST_SCALPING", candles_by_timeframe={"1d": daily}, as_of=as_of
+    )
+    assert levels
+    assert all(row["period"] != "INTRADAY_15M" for row in levels)
+
+
+def test_pivot_score_is_auditable_and_not_a_probability():
+    start = datetime(2026, 12, 16, tzinfo=UTC)
+    candles = [
+        Candle(
+            symbol="EURUSD", timeframe="1m",
+            opened_at=start + timedelta(minutes=index),
+            closed_at=start + timedelta(minutes=index + 1),
+            open=1.10, high=1.101, low=1.099, close=1.1005,
+        )
+        for index in range(16)
+    ]
+    levels = [
+        {"period": "INTRADAY_15M", "family": family, "level": "S1", "price": 1.1002}
+        for family in ("CLASSIC", "FIBONACCI", "CAMARILLA", "WOODIE")
+    ] + [
+        {"period": "DAILY", "family": "CLASSIC", "level": "P", "price": 1.1001},
+        {"period": "WEEKLY", "family": "CLASSIC", "level": "P", "price": 1.1000},
+    ]
+    result = build_pivot_confluence_score(
+        current_price=1.1005, entry_candles=candles, bias="BULLISH",
+        pivot_levels=levels,
+        patterns=[{"type": "ORDER_BLOCK", "direction": "BULLISH", "status": "CONFIRMED"}],
+        structure_direction="BULLISH", pivot_timeframe="15m",
+    )
+    assert 0 <= result["score"] <= 100
+    assert result["state"] in {"STRONG_CONFLUENCE", "BUILDING", "WEAK_CONFLUENCE"}
+    assert set(result["components"]) == {
+        "local_pivot_proximity", "distinct_family_agreement",
+        "daily_weekly_context", "confirmed_pattern_alignment",
+        "market_structure_alignment",
+    }
+    assert "not probability" in result["methodology"]
+
+
+def test_pivot_score_waits_without_a_directional_context():
+    result = build_pivot_confluence_score(
+        current_price=1.1, entry_candles=[], bias="UNKNOWN",
+        pivot_levels=[], patterns=[], structure_direction="UNKNOWN",
+        pivot_timeframe="15m",
+    )
+    assert result["state"] == "WAIT_CONTEXT"
 
 
 def test_trade_plan_waits_when_style_timeframes_are_missing():
