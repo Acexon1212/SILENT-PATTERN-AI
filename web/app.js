@@ -231,6 +231,11 @@ async function loadCandles(symbol, timeframe) {
       setText("scanner-empty-copy", error?.message || "The API may be waking from its free-tier sleep.");
       if (authMessage) authMessage.textContent = "Archive connected; pattern scan unavailable: " + (error?.message || "Unknown error");
     }
+  } else {
+    renderPatternMeter(null);
+    setText("scanner-empty-eyebrow", "WAIT_DATA");
+    setText("scanner-empty-title", "No archived CORE history for " + symbol + " " + timeframe + ".");
+    setText("scanner-empty-copy", "This instrument is in the CORE catalogue, but SILENT CORE has not yet supplied verified closed candles for this timeframe. No pattern scan or trade plan was generated.");
   }
   return rows;
 }
