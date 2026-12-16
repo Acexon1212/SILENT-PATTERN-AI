@@ -107,7 +107,12 @@ def scan_patterns(
     if style_frames is None:
         raise HTTPException(status_code=422, detail="Unsupported trading style.")
     timeframe = style_frames["entry"]
-    requested_frames = sorted(set(style_frames.values()) | {"1d"})
+    # Pull every CORE-archived pivot period for context. Only the style's
+    # configured pivot timeframe is operative; missing optional periods do not
+    # block a setup when its required context / structure / entry frames exist.
+    requested_frames = sorted(
+        set(style_frames.values()) | {"1m", "5m", "15m", "30m", "1h", "4h", "1d"}
+    )
     archives = {}
     archive_errors = {}
     for frame in requested_frames:
@@ -289,9 +294,13 @@ def scan_patterns(
             "weight": 0.75 * max(0.15, 1.0 - distance / proximity_radius),
         })
 
+    pivot_source_candles = {
+        frame: rows for frame, rows in candles_by_timeframe.items()
+        if frame not in stale_timeframes
+    }
     pivot_levels = build_style_pivot_levels(
         style=trading_style,
-        candles_by_timeframe=candles_by_timeframe,
+        candles_by_timeframe=pivot_source_candles,
         as_of=as_of,
     )
     for level in pivot_levels:
