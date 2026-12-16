@@ -236,7 +236,7 @@ def test_multi_timeframe_pivot_score_counts_supporting_periods_once():
 
 
 
-def test_conditional_plan_requires_strategy_backtest_validated_pattern():
+def test_unvalidated_pattern_plan_is_never_promoted_to_conditional():
     as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
     frames = {
         "1h": 60, "15m": 15, "5m": 5,
