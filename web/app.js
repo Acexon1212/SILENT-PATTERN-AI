@@ -40,7 +40,7 @@ const timeframeFilter = byId("timeframe-filter");
 const tradingStyleFilter = byId("trading-style-filter");
 const STYLE_FRAMES = {
   CLASSIC_INTRADAY: { bias: "1h", structure: "15m", entry: "5m", pivot: "15m" },
-  FAST_SCALPING: { bias: "15m", structure: "5m", entry: "1m", pivot: "15m" },
+  FAST_SCALPING: { bias: "15m", structure: "5m", entry: "1m", pivot: "5m" },
   SLOWER_INTRADAY: { bias: "1d", structure: "4h", entry: "30m", pivot: "4h" },
 };
 let currentUserId = null;
