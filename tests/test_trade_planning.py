@@ -275,12 +275,14 @@ def test_unvalidated_pattern_plan_is_never_promoted_to_conditional():
         candles_by_timeframe=candles_by_timeframe,
         structures=structures, patterns=patterns,
         pivot_levels=[
-            {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "S1", "price": 1.09}
+            {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "S1", "price": 1.09},
+            {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "R1", "price": 1.12},
+            {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "R2", "price": 1.15},
         ],
         pivot_confluence_score=80,
     )
-    assert result["status"] == "WAIT"
-    assert "strategy-backtest gate" in result["reason"]
+    assert result["status"] == "PROVISIONAL"
+    assert result["signal_qualification"] == "PROVISIONAL_ONLY"
 
 
 def test_conditional_plan_requires_minimum_multi_timeframe_pivot_score():
