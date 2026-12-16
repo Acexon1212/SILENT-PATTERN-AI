@@ -3,110 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#080d14">
-  <meta name="description" content="SILENT Pattern Intelligence is now part of SILENT CORE. Redirecting to the integrated market terminal.">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
-  <title>SILENT PATTERN INTELLIGENCE · SILENT CORE</title>
-  <!-- Standalone Pattern AI interface; market data is supplied by SILENT CORE. -->
+  <meta name="theme-color" content="#07101a">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="SILENT Pattern Intelligence is integrated into SILENT CORE.">
+  <meta http-equiv="refresh" content="0;url=https://acexon1212.github.io/SILENT-CORE/?module=patterns">
+  <link rel="canonical" href="https://acexon1212.github.io/SILENT-CORE/?module=patterns">
+  <title>Pattern Intelligence · SILENT CORE</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#07101a;color:#e8f0f8}
+    *{box-sizing:border-box}
+    body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px}
+    main{width:min(100%,560px);padding:30px;border:1px solid #294258;border-radius:16px;background:linear-gradient(145deg,#122438,#091521);text-align:center}
+    .eyebrow{color:#8eb8d5;font-size:11px;font-weight:700;letter-spacing:.16em}
+    h1{margin:12px 0;font-size:clamp(24px,6vw,34px);letter-spacing:-.04em}
+    p{color:#9db0c3;line-height:1.65;font-size:14px}
+    a{display:inline-block;margin-top:12px;padding:12px 18px;border:1px solid #6b9dc0;border-radius:9px;color:#eaf5ff;text-decoration:none;font-size:13px;font-weight:700}
+  </style>
+  <script>
+    window.location.replace('https://acexon1212.github.io/SILENT-CORE/?module=patterns');
+  </script>
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#overview" aria-label="SILENT PATTERN AI home">
-        <span class="brand-mark">S<span>·</span>P</span>
-        <span class="brand-copy"><strong>SILENT</strong><small>PATTERN AI</small></span>
-      </a>
-      <div class="workspace-label">WORKSPACE</div>
-      <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
-        <button class="nav-item" data-page="scanner"><span class="nav-icon">⌕</span>Pattern scanner</button>
-        <button class="nav-item" data-page="explorer"><span class="nav-icon">⌗</span>Pattern explorer</button>
-        <button class="nav-item" data-page="replay"><span class="nav-icon">↶</span>Replay lab</button>
-        <button class="nav-item" data-page="research"><span class="nav-icon">⌁</span>Research lab</button>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="core-card">
-          <div class="core-card-top"><span class="status-dot muted"></span><span>CORE CONNECTION</span></div>
-          <strong id="sidebar-core-status">Not connected</strong>
-          <small>Read-only data source</small>
-          <button class="text-action" data-page="settings">Connection details <span>↗</span></button>
-        </div>
-        <div class="sidebar-foot">RESEARCH BUILD <span>·</span> NO EXECUTION</div>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <button class="mobile-brand" data-page="overview"><span class="brand-mark">S<span>·</span>P</span><strong>SILENT PATTERN AI</strong></button>
-        <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="breadcrumb-current">Overview</strong></div>
-        <div class="top-actions"><span class="read-only-pill"><i></i> READ ONLY</span><button class="icon-button" id="install-button" hidden aria-label="Install app">↓</button><button class="avatar" aria-label="Account">V</button></div>
-      </header>
-
-      <section class="page active" id="page-overview">
-        <div class="page-heading">
-          <div><div class="eyebrow">PATTERN INTELLIGENCE PLATFORM</div><h1>Overview<span class="accent">.</span></h1><p>Find structure. Verify evidence. Measure what follows.</p></div>
-          <div class="date-chip"><span class="live-pulse"></span> SYSTEM STATUS <strong id="system-status">BRIDGE PENDING</strong></div>
-        </div>
-        <div class="notice notice-amber"><span class="notice-symbol">!</span><div><strong>Waiting for SILENT CORE data bridge</strong><p>No market candles are being received by this app yet. Live detections will remain empty until the supported read-only connection is verified.</p></div></div>
-        <div class="metric-grid">
-          <article class="metric-card"><span>LIVE PATTERNS</span><strong>—</strong><small>Awaiting verified candles</small><div class="metric-line"></div></article>
-          <article class="metric-card"><span>CONFIRMED</span><strong>—</strong><small>Closed-candle evidence only</small><div class="metric-line cyan"></div></article>
-          <article class="metric-card"><span>DEVELOPING</span><strong>—</strong><small>Forming candidates</small><div class="metric-line violet"></div></article>
-          <article class="metric-card"><span>INVALIDATED</span><strong>—</strong><small>Retained for audit</small><div class="metric-line amber"></div></article>
-        </div>
-        <div class="section-head"><div><div class="eyebrow">YOUR WORKSPACE</div><h2>Research modules</h2></div><span class="section-meta">5 MODULES</span></div>
-        <div class="module-grid">
-          <button class="module-card" data-page="scanner"><span class="module-icon cyan-bg">⌕</span><span class="module-tag">DISCOVERY</span><strong>Pattern scanner</strong><p>Filter detector families, instruments and timeframes. Review only evidence-backed candidates.</p><span class="module-link">Open scanner <b>↗</b></span></button>
-          <button class="module-card" data-page="explorer"><span class="module-icon violet-bg">⌗</span><span class="module-tag">ANALYSIS</span><strong>Pattern explorer</strong><p>Inspect pattern geometry, start and end points, conditions, confirmation and invalidation.</p><span class="module-link">Explore patterns <b>↗</b></span></button>
-          <button class="module-card" data-page="replay"><span class="module-icon blue-bg">↶</span><span class="module-tag">CHRONOLOGY</span><strong>Replay lab</strong><p>Step through historical closed candles without exposing future bars to a detector.</p><span class="module-link">Open replay <b>↗</b></span></button>
-          <button class="module-card" data-page="research"><span class="module-icon amber-bg">⌁</span><span class="module-tag">VALIDATION</span><strong>Research lab</strong><p>Measure subsequent movement, compare outcomes and preserve inconclusive results.</p><span class="module-link">Open research <b>↗</b></span></button>
-        </div>
-        <div class="bottom-grid">
-          <article class="panel"><div class="panel-head"><div><div class="eyebrow">DATA INTEGRITY</div><h3>Connection health</h3></div><span class="status-tag pending" id="overview-health-badge">PENDING</span></div><div class="health-row"><span>Market source</span><strong id="overview-source-state">SILENT CORE · not connected</strong></div><div class="health-row"><span>Closed candle stream</span><strong class="muted-text" id="overview-stream-state">Not verified</strong></div><div class="health-row"><span>Historical archive</span><strong class="muted-text" id="overview-archive-state">Not available</strong></div><div class="health-row"><span>Latest closed candle</span><strong class="muted-text" id="overview-last-candle">—</strong></div></article>
-          <article class="panel principles"><div class="eyebrow">NON-NEGOTIABLES</div><h3>Evidence before confidence.</h3><ul><li>Closed candles confirm patterns.</li><li>No future-data leakage or repaint claims.</li><li>Missing data stays visibly missing.</li><li>Detector replay ≠ strategy backtest.</li></ul></article>
-        </div>
-      </section>
-
-      <section class="page" id="page-scanner">
-        <div class="page-heading"><div><div class="eyebrow">DISCOVERY ENGINE</div><h1>Pattern scanner<span class="accent">.</span></h1><p>Search the connected market universe for measurable structures.</p></div><span class="status-tag pending">CORE BRIDGE PENDING</span></div>
-        <div class="style-selector panel"><div><div class="eyebrow">SELECT YOUR TRADING STYLE</div><p>Each preset changes the bias, structure and execution timeframes used by the scan.</p></div><label class="field"><span>TRADING STYLE</span><select id="trading-style-filter"><option value="CLASSIC_INTRADAY">Classic Intraday · 1H / 15M / 5M</option><option value="FAST_SCALPING">Fast / Scalping · 15M / 5M / 1M</option><option value="SLOWER_INTRADAY">Slower Intraday · 1D / 4H / 30M</option></select></label></div>
-        <div class="toolbar panel"><label class="field grow"><span>INSTRUMENT</span><select id="instrument-filter"><option value="">Loading CORE markets…</option></select></label><label class="field"><span>EXECUTION TF · PRESET</span><select id="timeframe-filter" disabled><option value="all">All timeframes</option><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option><option>1w</option></select></label><label class="field"><span>STATE</span><select id="state-filter"><option value="all">All states</option><option>DEVELOPING</option><option>CONFIRMED</option><option>ACTIVE</option><option>PARTIALLY_MITIGATED</option><option>MITIGATED</option><option>FILLED</option><option>INVALIDATED</option><option>UNVERIFIED</option></select></label></div>
-        <section class="panel pattern-meter-panel" aria-live="polite"><div class="panel-head"><div><div class="eyebrow">CLOSED-CANDLE DETECTOR EVIDENCE</div><h3>Five-position shaky meter</h3></div><span class="status-tag pending" id="pattern-meter-status">WAIT</span></div><div class="direction-meter meter-wait" id="pattern-direction-meter" role="img" aria-label="WAIT / UNASSESSED"><div class="direction-meter-track"><span class="meter-zone meter-strong-sell"></span><span class="meter-zone meter-sell"></span><span class="meter-zone meter-neutral"></span><span class="meter-zone meter-buy"></span><span class="meter-zone meter-strong-buy"></span><span class="meter-needle"></span></div><div class="direction-meter-labels"><span>STRONG SELL</span><span>SELL</span><span>NEUTRAL</span><span>BUY</span><span>STRONG BUY</span></div><div class="direction-meter-state"><strong id="pattern-meter-label">WAIT / UNASSESSED</strong><span id="pattern-meter-reason">Waiting for authenticated, fresh and non-conflicting pattern evidence.</span></div></div></section>
-        <div class="filter-chips" id="family-filters"><button class="chip selected" data-family="all">All detectors</button><button class="chip" data-family="candlestick">Candlestick</button><button class="chip" data-family="classical">Classical</button><button class="chip" data-family="harmonic">Harmonic</button><button class="chip" data-family="smc">SMC / ICT</button><button class="chip" data-family="volume">Volume & flow</button><button class="chip" data-family="statistical">Statistical</button></div>
-        <div class="panel empty-state"><div class="empty-orbit"><span></span><i></i><b>⌕</b></div><div class="eyebrow" id="scanner-empty-eyebrow">NO VERIFIED MARKET INPUT</div><h2 id="scanner-empty-title">Scanner is standing by.</h2><p id="scanner-empty-copy">The detector catalogue is ready, but no live pattern rows will be shown until SILENT CORE supplies authenticated, provenance-tagged candles.</p><button class="button-secondary" data-page="settings">Review data connection</button></div>
-        <div class="panel table-panel"><div class="panel-head"><div><div class="eyebrow">DETECTION FEED</div><h3>Latest candidates</h3></div><div class="row-actions"><span class="section-meta" id="scanner-count">0 RECORDS</span><button class="button-secondary" id="scan-now-button" type="button">Run scan</button></div></div><div class="table-scroll"><table><thead><tr><th>INSTRUMENT</th><th>PATTERN</th><th>TIMEFRAME</th><th>STATE</th><th>TRADE PLAN</th><th>UPDATED</th></tr></thead><tbody id="scanner-rows"><tr><td colspan="6" class="table-empty">No records — waiting for verified CORE candles.</td></tr></tbody></table></div></div>
-      </section>
-
-      <section class="page" id="page-explorer">
-        <div class="page-heading"><div><div class="eyebrow">DETECTION INSPECTION</div><h1>Pattern explorer<span class="accent">.</span></h1><p>Understand exactly what a detector found, and what would invalidate it.</p></div></div>
-        <div class="explorer-layout"><article class="panel chart-panel"><div class="panel-head"><div><div class="eyebrow">PRICE STRUCTURE VIEW</div><h3 id="chart-title">Waiting for instrument data</h3></div><span class="status-tag pending">NO CANDLES</span></div><div class="chart-toolbar"><span>OHLC · CLOSED BARS</span><div><button class="chart-tool active">Candles</button><button class="chart-tool" disabled>Volume</button><button class="chart-tool" disabled>Indicators</button></div></div><div class="chart-empty"><div class="chart-grid-lines"></div><div class="chart-empty-content"><span class="chart-glyph">⌁</span><strong>Chart data unavailable</strong><small>Pattern overlays will appear here when CORE history is connected.</small></div><div class="axis-labels"><span>PRICE</span><span>TIME →</span></div></div><div class="chart-legend"><span><i class="legend-dot bull"></i> Bullish structure</span><span><i class="legend-dot bear"></i> Bearish structure</span><span><i class="legend-dot zone"></i> Pattern zone</span></div></article>
-        <aside class="panel detail-panel"><div class="eyebrow">PATTERN DETAILS</div><h3>No pattern selected</h3><p class="muted-text">Choose a detection from the scanner to inspect its evidence.</p><div class="detail-divider"></div><div class="detail-row"><span>Start point</span><strong>—</strong></div><div class="detail-row"><span>End point</span><strong>—</strong></div><div class="detail-row"><span>Confirmation candle</span><strong>—</strong></div><div class="detail-row"><span>Invalidation rule</span><strong>—</strong></div><div class="detail-row"><span>Detector version</span><strong>—</strong></div><div class="detail-row"><span>Source provenance</span><strong id="explorer-source">—</strong></div><div class="detail-row"><span>Latest observation</span><strong id="explorer-observed">—</strong></div><div class="detail-row"><span>Archive evidence</span><strong id="explorer-archive">—</strong></div><div class="detail-divider"></div><section class="pattern-trade-plan"><div class="eyebrow">CONDITIONAL TRADE GEOMETRY</div><h4 id="pattern-plan-status">WAIT / UNASSESSED</h4><div class="pattern-plan-grid"><div class="plan-level plan-entry"><span>ENTRY</span><strong id="pattern-plan-entry">—</strong></div><div class="plan-level plan-target"><span>TAKE PROFIT 1</span><strong id="pattern-plan-tp1">—</strong></div><div class="plan-level plan-target"><span>TAKE PROFIT 2</span><strong id="pattern-plan-tp2">—</strong></div><div class="plan-level plan-stop"><span>STOP LOSS</span><strong id="pattern-plan-sl">—</strong></div></div><small id="pattern-plan-note">Levels appear only when confirmed structural swings support the geometry. They are conditional, not orders.</small><div class="detail-divider"></div><div class="eyebrow">MULTI-TIMEFRAME ALIGNMENT</div><div id="pattern-mtf-status" class="plan-context">Awaiting selected style scan.</div><div class="detail-divider"></div><div class="eyebrow">STYLE-MATCHED PIVOT MAP · MICRO / DAILY / WEEKLY</div><div id="pattern-pivot-score" class="pivot-score-card"><strong>— / 100</strong><span>Waiting for verified pivot and pattern evidence.</span></div><div id="pattern-pivot-levels" class="pivot-level-list"><span>Waiting for the selected style's completed pivot source.</span></div><div class="detail-divider"></div><div class="eyebrow">MOMENTUM & VOLUME CONTEXT</div><div id="pattern-market-context" class="market-context"><span>Waiting for closed-candle context.</span></div></section><div class="detail-divider"></div><div class="evidence-meter"><div class="meter-head"><span>EVIDENCE STRENGTH</span><b>—</b></div><div class="meter-track"><span></span></div><small>Not scored without verified evidence.</small></div></aside></div>
-      </section>
-
-      <section class="page" id="page-replay">
-        <div class="page-heading"><div><div class="eyebrow">CAUSAL DETECTOR VALIDATION</div><h1>Replay lab<span class="accent">.</span></h1><p>Replay the market one closed candle at a time. No peeking ahead.</p></div><span class="status-tag pending">ARCHIVE PENDING</span></div>
-        <div class="panel replay-stage"><div class="replay-visual"><div class="replay-grid"></div><div class="replay-center"><span>Ⅱ</span><strong>Replay is waiting for history</strong><small>Connect CORE archive to load a genuine candle sequence.</small></div></div><div class="replay-controls"><button class="button-secondary" disabled>← Previous</button><button class="button-primary" disabled>▶ Play replay</button><button class="button-secondary" disabled>Next →</button><label class="field"><span>STEP SPEED</span><select disabled><option>1 candle / step</option></select></label></div><div class="replay-progress"><span></span></div><div class="replay-meta"><span>BAR <b>— / —</b></span><span>SIMULATION TIME <b>—</b></span><span>DETECTOR VIEW <b>AS-OF CURRENT BAR</b></span></div></div>
-        <div class="bottom-grid"><article class="panel"><div class="eyebrow">REPLAY RULE</div><h3>Information boundary</h3><p class="muted-text">At each replay step, the detector receives only candles available up to that timestamp. Pivot confirmation delay is preserved.</p></article><article class="panel"><div class="eyebrow">NOT A PERFORMANCE TEST</div><h3>Replay ≠ backtest</h3><p class="muted-text">Replay evaluates detector behaviour and causality. Strategy profitability is evaluated separately with execution costs and chronological validation.</p></article></div>
-      </section>
-
-      <section class="page" id="page-research">
-        <div class="page-heading"><div><div class="eyebrow">MEASUREMENT & VALIDATION</div><h1>Research lab<span class="accent">.</span></h1><p>Measure what happened after a detection, without hiding uncertainty.</p></div><span class="status-tag pending">DATA REQUIRED</span></div>
-        <div class="research-grid"><article class="panel"><div class="eyebrow">RESEARCH CONFIGURATION</div><h3>Study parameters</h3><label class="field full"><span>INSTRUMENT</span><input placeholder="Select from CORE archive" disabled></label><label class="field full"><span>TIMEFRAME</span><select disabled><option>Choose timeframe</option></select></label><label class="field full"><span>DETECTOR FAMILY</span><select disabled><option>All validated detectors</option></select></label><label class="field full"><span>FORWARD MEASUREMENT WINDOW</span><select disabled><option>Requires research contract</option></select></label><button class="button-primary full-button" disabled>Run study</button><small class="form-note">Controls unlock when a traceable historical archive and study contract are available.</small></article><article class="panel outcome-panel"><div class="eyebrow">OUTCOME COMPARISON</div><h3>Bullish vs bearish follow-through</h3><div class="outcome-placeholder"><div class="outcome-side"><span>BULLISH</span><strong>—</strong><small>Not measured</small></div><div class="outcome-vs">VS</div><div class="outcome-side"><span>BEARISH</span><strong>—</strong><small>Not measured</small></div></div><div class="health-row"><span>Sample size</span><strong>—</strong></div><div class="health-row"><span>Median favourable move</span><strong>—</strong></div><div class="health-row"><span>Median adverse move</span><strong>—</strong></div><div class="health-row"><span>Uncertainty interval</span><strong>—</strong></div><div class="health-row"><span>Data coverage</span><strong>—</strong></div></article></div>
-        <div class="notice notice-blue"><span class="notice-symbol">i</span><div><strong>Research integrity</strong><p>Detector hit rate, forward price behaviour and strategy profitability are separate metrics. Every report must retain sample size, date range, market, timeframe, costs where relevant and inconclusive outcomes.</p></div></div>
-      </section>
-
-      <section class="page" id="page-settings">
-        <div class="page-heading"><div><div class="eyebrow">PLATFORM CONFIGURATION</div><h1>Connection details<span class="accent">.</span></h1><p>SILENT CORE is the sole intended market-terminal and live-feed owner.</p></div></div>
-        <div class="settings-grid"><article class="panel"><div class="panel-head"><div><div class="eyebrow">UPSTREAM SOURCE</div><h3>SILENT CORE ARCHIVE</h3></div><span class="status-tag pending" id="connection-badge">SIGNED OUT</span></div><p class="muted-text">Sign in with the same Supabase account used in SILENT CORE. Access is read-only and restricted by your existing owner-level row security.</p><form id="core-auth-form" class="auth-form"><label class="field full"><span>ACCOUNT EMAIL</span><input id="core-email" type="email" autocomplete="username" placeholder="Your CORE account email" required></label><label class="field full"><span>PASSWORD</span><input id="core-password" type="password" autocomplete="current-password" placeholder="Your account password" required></label><button class="button-primary full-button" id="connect-core-button" type="submit">Connect to SILENT CORE</button><button class="text-action auth-signout" id="disconnect-core-button" type="button" hidden>Sign out</button><p class="form-note" id="auth-message" role="status">Your password is sent directly to Supabase Auth over HTTPS. It is not stored by this app.</p></form><div class="health-row"><span>Authenticated user</span><strong id="auth-user-label">Not signed in</strong></div><div class="health-row"><span>Archive read</span><strong id="archive-read-label">Not checked</strong></div><div class="health-row"><span>Private Realtime</span><strong id="realtime-label">Not checked</strong></div><div class="health-row"><span>Latest closed candle</span><strong id="last-candle-label">—</strong></div></article><article class="panel"><div class="eyebrow">READ-ONLY CANDLE CONTRACT</div><h3>Accepted archive records</h3><ul class="contract-list"><li>Provider and feed provenance</li><li>Canonical symbol and timeframe</li><li>Timezone-aware open and close times</li><li>OHLC geometry and verified volume source</li><li>Provider-confirmed closed candles only</li><li>Duplicate-safe chronological cursor</li><li>Private Realtime as a notification hint</li></ul><p class="form-note">The durable market_candles table remains the source of truth. Realtime notifications trigger a fresh owner-scoped archive read.</p></article></div>
-        <div class="notice notice-blue"><span class="notice-symbol">i</span><div><strong>Separate app, same account</strong><p>Because the two apps run on different website origins, you must sign in once here too. No service-role key, broker permission or second BiQuote feed is used.</p></div></div>
-      </section>
-
-      <nav class="mobile-nav" aria-label="Mobile navigation"><button class="active" data-page="overview"><span>◫</span><small>Home</small></button><button data-page="scanner"><span>⌕</span><small>Scanner</small></button><button data-page="explorer"><span>⌗</span><small>Explore</small></button><button data-page="replay"><span>↶</span><small>Replay</small></button><button data-page="research"><span>⌁</span><small>Research</small></button></nav>
-      <footer class="footer"><span>SILENT PATTERN AI</span><span>INDEPENDENT PATTERN & RESEARCH LAYER · POWERED BY SILENT CORE</span><span>© 2026</span></footer>
-    </main>
-  </div>
-  <script type="module" src="./app.js"></script>
+  <main>
+    <div class="eyebrow">SILENT PATTERN INTELLIGENCE</div>
+    <h1>Now integrated into SILENT CORE</h1>
+    <p>The market terminal, account, watchlist, verified candle archive, pattern analysis and signal journal now live in one workspace.</p>
+    <a href="https://acexon1212.github.io/SILENT-CORE/?module=patterns">OPEN SILENT CORE</a>
+  </main>
 </body>
 </html>
