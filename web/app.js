@@ -361,7 +361,15 @@ function renderPatternMeter(result) {
     meter.dataset.evidenceState = supplied.evidence_state || "NO_EVIDENCE";
   }
   if (positionNode) positionNode.textContent = displayPosition + (fresh && Math.abs(score) > 0 ? " · " + score.toFixed(0) : "");
-  if (reasonNode) reasonNode.textContent = supplied.reason || "Waiting for fresh closed-candle pattern or pivot-zone evidence.";
+  if (reasonNode) {
+    const gate = result?.pattern_signal || {};
+    const evidenceReason = supplied.reason || "Waiting for fresh closed-candle pattern or pivot-zone evidence.";
+    const validationReason = "Strategy signal gate: " + (gate.position || "WAIT") +
+      " · " + Number(gate.qualified_patterns?.length || 0) + " validated families" +
+      " · " + Number(gate.ignored_unvalidated_count || 0) +
+      " provisional/unvalidated detector findings excluded from Entry/TP/SL plans.";
+    reasonNode.textContent = evidenceReason + " " + validationReason;
+  }
   if (statusNode) {
     const state = fresh ? (supplied.evidence_state || "NO EVIDENCE") : "WAIT";
     statusNode.textContent = state;
