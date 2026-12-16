@@ -12,8 +12,8 @@ from math import isfinite
 
 from .market_structure import MarketStructureResult
 from .models import Candle
-from .pivot_points import PivotMethod, calculate_pivot_levels
 from .pattern_signal import backtest_record_qualifies
+from .pivot_points import PivotMethod, calculate_pivot_levels
 
 STYLE_TIMEFRAMES = {
     "CLASSIC_INTRADAY": {"bias": "1h", "structure": "15m", "entry": "5m", "pivot": "15m"},
@@ -75,7 +75,7 @@ def _previous_completed_week(
             weeks.setdefault(week_start, []).append(candle)
     if not weeks:
         return None
-    week_start = sorted(weeks)[-1]
+    week_start = max(weeks)
     rows = sorted(weeks[week_start], key=lambda item: item.opened_at)
     crypto_prefixes = (
         "BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "BNB", "AVAX", "DOT"
