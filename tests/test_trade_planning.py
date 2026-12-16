@@ -296,10 +296,18 @@ def test_conditional_plan_requires_minimum_multi_timeframe_pivot_score():
         ]
         for timeframe, minutes in frames.items()
     }
+    structures = {
+        timeframe: MarketStructureResult(
+            symbol="EURUSD", timeframe=timeframe, as_of=as_of,
+            swings=(), breaks=(), equal_levels=(), sweeps=(), zones=(),
+            regime="BULLISH", displacements=(), limitations=(),
+        )
+        for timeframe in frames
+    }
     result = build_style_trade_plan(
         style="CLASSIC_INTRADAY",
         candles_by_timeframe=candles_by_timeframe,
-        structures={}, patterns=[{
+        structures=structures, patterns=[{
             "type": "CANDLESTICK", "direction": "BULLISH", "status": "CONFIRMED"
         }],
         pivot_levels=[], pivot_confluence_score=49,
