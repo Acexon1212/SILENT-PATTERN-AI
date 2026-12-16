@@ -367,7 +367,7 @@ function renderPatternMeter(result) {
     const validationReason = "Strategy signal gate: " + (gate.position || "WAIT") +
       " · " + Number(gate.qualified_patterns?.length || 0) + " validated families" +
       " · " + Number(gate.ignored_unvalidated_count || 0) +
-      " provisional/unvalidated detector findings excluded from Entry/TP/SL plans.";
+      " provisional/unvalidated detector findings excluded from qualified trade signals. Any Entry/TP/SL levels shown below remain provisional until validated.";
     reasonNode.textContent = evidenceReason + " " + validationReason;
   }
   if (statusNode) {
