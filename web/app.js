@@ -43,6 +43,33 @@ let currentUserId = null;
 let archiveChannel = null;
 let activeSeries = null;
 let seriesIndex = [];
+let coreCatalogue = [];
+
+async function fetchCoreCatalogue() {
+  const response = await fetch("https://biquote.io/api/symbols?quotedWithinDays=7", {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("CORE market catalogue returned HTTP " + response.status + ".");
+  const payload = await response.json();
+  const rows = Array.isArray(payload) ? payload
+    : Array.isArray(payload?.items) ? payload.items
+    : Array.isArray(payload?.symbols) ? payload.symbols : [];
+  const unique = new Map();
+  for (const raw of rows) {
+    if (!raw || typeof raw !== "object") continue;
+    const symbol = String(raw.symbol ?? raw.name ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9._/-]{3,24}$/.test(symbol)) continue;
+    unique.set(symbol, {
+      symbol,
+      name: String(raw.description ?? raw.name ?? symbol),
+      type: String(raw.type ?? "Other"),
+      provider: String(raw.exchange ?? "BiQuote"),
+    });
+  }
+  coreCatalogue = [...unique.values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
+  return coreCatalogue;
+}
 let latestCandles = [];
 let latestPatterns = [];
 let activeScan = null;
@@ -96,19 +123,30 @@ async function fetchSeriesIndex() {
     seen.add(key);
     seriesIndex.push({ symbol: row.symbol, timeframe: row.timeframe, latest: row.closed_at, provider: row.provider, feed: row.feed });
   }
+  try {
+    await fetchCoreCatalogue();
+  } catch (error) {
+    console.warn("CORE market catalogue unavailable; retaining archived instruments only.", error);
+    coreCatalogue = [];
+  }
   renderSeriesChoices();
-  setText("archive-read-label", seriesIndex.length + " SERIES FOUND");
+  setText("archive-read-label", seriesIndex.length + " ARCHIVED SERIES · " + coreCatalogue.length + " CORE CATALOGUE MARKETS");
   return seriesIndex;
 }
 
 function renderSeriesChoices() {
-  const symbols = [...new Set(seriesIndex.map(item => item.symbol))].sort();
+  const archivedSymbols = new Set(seriesIndex.map(item => item.symbol));
+  const symbols = [...new Set([
+    ...coreCatalogue.map(item => item.symbol),
+    ...seriesIndex.map(item => item.symbol),
+  ])].sort();
   if (instrumentFilter) {
     const previous = instrumentFilter.value;
     instrumentFilter.replaceChildren(...symbols.map(symbol => {
       const option = document.createElement("option");
       option.value = symbol;
-      option.textContent = symbol;
+      option.textContent = symbol + (archivedSymbols.has(symbol) ? " · HISTORY READY" : " · WAIT_DATA");
+      option.dataset.archiveReady = archivedSymbols.has(symbol) ? "true" : "false";
       return option;
     }));
     if (symbols.includes(previous)) instrumentFilter.value = previous;
@@ -116,24 +154,30 @@ function renderSeriesChoices() {
     else {
       const option = document.createElement("option");
       option.value = "";
-      option.textContent = "No CORE markets available";
+      option.textContent = "CORE catalogue unavailable";
       instrumentFilter.appendChild(option);
     }
   }
-  const symbol = instrumentFilter?.value || "";
-  const availableTimeframes = [...new Set(seriesIndex.filter(item => !symbol || item.symbol === symbol).map(item => item.timeframe))];
-  if (timeframeFilter && availableTimeframes.length) {
+  const availableTimeframes = ["1m", "5m", "15m", "30m", "1h", "4h", "1d"];
+  if (timeframeFilter) {
     const current = timeframeFilter.value;
     const choices = ["all", ...availableTimeframes];
     timeframeFilter.replaceChildren(...choices.map(value => {
       const option = document.createElement("option");
       option.value = value;
-      option.textContent = value === "all" ? "All available" : value;
+      option.textContent = value === "all" ? "All supported" : value;
       return option;
     }));
+    timeframeFilter.disabled = false;
     timeframeFilter.value = choices.includes(current) ? current : availableTimeframes[0];
   }
+  const selected = instrumentFilter?.value || "";
+  const readyFrames = new Set(seriesIndex.filter(item => item.symbol === selected).map(item => item.timeframe));
+  setText("archive-read-label", readyFrames.size
+    ? readyFrames.size + " ARCHIVED TIMEFRAMES"
+    : "WAIT_DATA · NO ARCHIVED HISTORY");
 }
+
 async function loadCandles(symbol, timeframe) {
   if (!currentUserId) throw new Error("Sign in before reading the archive.");
   const { data, error } = await supabase
