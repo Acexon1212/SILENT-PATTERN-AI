@@ -1,5 +1,6 @@
 import sys
 from importlib import import_module
+from types import SimpleNamespace
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -27,3 +28,22 @@ def test_timeframe_staleness_windows_are_explicit():
     assert api_main.timeframe_seconds("15m") == 900
     assert api_main.timeframe_seconds("4h") == 14400
     assert api_main.timeframe_seconds("1d") == 86400
+
+def test_scan_rejects_cross_provider_timeframe_confluence():
+    expected = "BiQuote"
+    assert api_main.archive_provider_matches(
+        [SimpleNamespace(provider="BiQuote", feed="EURUSD")],
+        expected,
+    )
+    assert not api_main.archive_provider_matches(
+        [SimpleNamespace(provider="Kraken", feed="BTCUSDT")],
+        expected,
+    )
+    assert not api_main.archive_provider_matches(
+        [
+            SimpleNamespace(provider="BiQuote", feed="EURUSD"),
+            SimpleNamespace(provider="Kraken", feed="EURUSD"),
+        ],
+        expected,
+    )
+    assert not api_main.archive_provider_matches([], expected)
