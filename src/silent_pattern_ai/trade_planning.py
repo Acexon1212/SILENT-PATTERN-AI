@@ -5,53 +5,241 @@ claim strategy profitability and never authorizes order execution.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from math import isfinite
 
 from .market_structure import MarketStructureResult
 from .models import Candle
+from .pattern_signal import backtest_record_qualifies
+from .pivot_points import PivotMethod, calculate_pivot_levels
 
 STYLE_TIMEFRAMES = {
-    "CLASSIC_INTRADAY": {"bias": "1h", "structure": "15m", "entry": "5m"},
-    "FAST_SCALPING": {"bias": "15m", "structure": "5m", "entry": "1m"},
-    "SLOWER_INTRADAY": {"bias": "1d", "structure": "4h", "entry": "30m"},
+    "CLASSIC_INTRADAY": {"bias": "1h", "structure": "15m", "entry": "5m", "pivot": "15m"},
+    "FAST_SCALPING": {"bias": "15m", "structure": "5m", "entry": "1m", "pivot": "5m"},
+    "SLOWER_INTRADAY": {"bias": "1d", "structure": "4h", "entry": "30m", "pivot": "4h"},
 }
 
 
-def calculate_pivot_families(previous: Candle) -> list[dict[str, object]]:
-    """Calculate Classic, Fibonacci, Camarilla, Woodie and DeMark pivots."""
-    high, low, close, open_price = previous.high, previous.low, previous.close, previous.open
-    span = high - low
-    if span <= 0:
-        return []
-    classic = (high + low + close) / 3
-    fib = (high + low + close) / 3
-    woodie = (high + low + 2 * close) / 4
-    x = (2 * high + low + close) if close > open_price else (
-        (high + 2 * low + close) if close < open_price else high + low + 2 * close
+def calculate_pivot_families(
+    previous: Candle, *, period: str = "DAILY"
+) -> list[dict[str, object]]:
+    """Calculate all five pivot methods from one explicitly completed source bar.
+
+    Delegate to the canonical hand-tested calculator so daily and intraday
+    pivot families cannot drift to different formulas.
+    """
+    rows: list[dict[str, object]] = []
+    field_names = (
+        ("P", "pp"), ("R1", "r1"), ("R2", "r2"), ("R3", "r3"),
+        ("S1", "s1"), ("S2", "s2"), ("S3", "s3"),
+        ("R4", "r4"), ("S4", "s4"),
     )
-    demark = x / 4
-    families = {
-        "CLASSIC": {"P": classic, "R1": 2 * classic - low, "S1": 2 * classic - high,
-                    "R2": classic + span, "S2": classic - span},
-        "FIBONACCI": {"P": fib, "R1": fib + .382 * span, "S1": fib - .382 * span,
-                      "R2": fib + .618 * span, "S2": fib - .618 * span,
-                      "R3": fib + span, "S3": fib - span},
-        "CAMARILLA": {"P": close, "R1": close + span * 1.1 / 12,
-                      "S1": close - span * 1.1 / 12,
-                      "R2": close + span * 1.1 / 6, "S2": close - span * 1.1 / 6,
-                      "R3": close + span * 1.1 / 4, "S3": close - span * 1.1 / 4,
-                      "R4": close + span * 1.1 / 2, "S4": close - span * 1.1 / 2},
-        "WOODIE": {"P": woodie, "R1": 2 * woodie - low, "S1": 2 * woodie - high,
-                   "R2": woodie + span, "S2": woodie - span},
-        "DEMARK": {"P": demark, "R1": x / 2 - low, "S1": x / 2 - high},
-    }
+    for method in PivotMethod:
+        result = calculate_pivot_levels(previous, as_of=previous.closed_at, method=method)
+        for label, attribute in field_names:
+            price = getattr(result, attribute)
+            if price is None or not isfinite(price) or price <= 0:
+                continue
+            rows.append({
+                "family": method.value,
+                "level": label,
+                "price": round(price, 10),
+                "period": period,
+                "source_timeframe": previous.timeframe,
+                "source_opened_at": previous.opened_at.isoformat(),
+                "source_closed_at": previous.closed_at.isoformat(),
+            })
+    return rows
+
+
+def _closed_at(candles: Sequence[Candle], as_of: datetime) -> list[Candle]:
     return [
-        {"family": family, "level": name, "price": round(price, 10)}
-        for family, levels in families.items() for name, price in levels.items()
-        if isfinite(price) and price > 0
+        candle for candle in candles
+        if candle.is_timezone_aware and candle.closed_at <= as_of
     ]
+
+
+def _previous_completed_week(
+    daily_candles: Sequence[Candle], *, as_of: datetime
+) -> Candle | None:
+    """Build a prior completed UTC week only when its daily coverage is adequate."""
+    utc_as_of = as_of.astimezone(UTC)
+    current_week = utc_as_of.date() - timedelta(days=utc_as_of.weekday())
+    weeks: dict[date, list[Candle]] = {}
+    for candle in _closed_at(daily_candles, as_of):
+        day = candle.opened_at.astimezone(UTC).date()
+        week_start = day - timedelta(days=day.weekday())
+        if week_start < current_week:
+            weeks.setdefault(week_start, []).append(candle)
+    if not weeks:
+        return None
+    week_start = max(weeks)
+    rows = sorted(weeks[week_start], key=lambda item: item.opened_at)
+    crypto_prefixes = (
+        "BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "BNB", "AVAX", "DOT"
+    )
+    required_days = 7 if rows and rows[0].symbol.upper().startswith(crypto_prefixes) else 5
+    unique_days = {row.opened_at.astimezone(UTC).date() for row in rows}
+    if len(unique_days) < required_days:
+        return None
+    volumes = [row.volume for row in rows if row.volume is not None]
+    return Candle(
+        symbol=rows[0].symbol, timeframe="1w",
+        opened_at=rows[0].opened_at, closed_at=rows[-1].closed_at,
+        open=rows[0].open, high=max(row.high for row in rows),
+        low=min(row.low for row in rows), close=rows[-1].close,
+        volume=sum(volumes) if volumes else None,
+    )
+
+
+def build_style_pivot_levels(
+    *,
+    style: str,
+    candles_by_timeframe: dict[str, Sequence[Candle]],
+    as_of: datetime,
+) -> list[dict[str, object]]:
+    """Build all archived intraday pivot sets plus daily/weekly context.
+
+    The selected style's configured period is the operative trigger set.
+    Other available intraday periods, daily and weekly remain confluence and
+    target context and cannot substitute for the operative set.
+    """
+    config = STYLE_TIMEFRAMES.get(style.upper())
+    if config is None:
+        return []
+    levels: list[dict[str, object]] = []
+    for timeframe in ("1m", "5m", "15m", "30m", "1h", "4h"):
+        rows = _closed_at(candles_by_timeframe.get(timeframe, ()), as_of)
+        if not rows:
+            continue
+        levels.extend(calculate_pivot_families(
+            rows[-1], period=f"INTRADAY_{timeframe.upper()}"
+        ))
+    daily_rows = _closed_at(candles_by_timeframe.get("1d", ()), as_of)
+    if daily_rows:
+        levels.extend(calculate_pivot_families(daily_rows[-1], period="DAILY"))
+        weekly = _previous_completed_week(daily_rows, as_of=as_of)
+        if weekly is not None:
+            levels.extend(calculate_pivot_families(weekly, period="WEEKLY"))
+    return levels
+
+
+def _atr_value(candles: Sequence[Candle], period: int = 14) -> float | None:
+    if len(candles) < period + 1:
+        return None
+    rows = list(candles[-(period + 1):])
+    ranges = [
+        max(row.high - row.low, abs(row.high - previous.close), abs(row.low - previous.close))
+        for previous, row in pairwise(rows)
+    ]
+    value = sum(ranges) / len(ranges)
+    return value if isfinite(value) and value > 0 else None
+
+
+def build_pivot_confluence_score(
+    *,
+    current_price: float,
+    entry_candles: Sequence[Candle],
+    bias: str,
+    pivot_levels: Sequence[dict[str, object]],
+    patterns: Sequence[dict[str, object]],
+    structure_direction: str,
+    pivot_timeframe: str,
+) -> dict[str, object]:
+    """Return an auditable multi-timeframe 0–100 evidence score, not probability."""
+    atr = _atr_value(entry_candles)
+    primary_period = f"INTRADAY_{pivot_timeframe.upper()}"
+    if bias.upper() not in {"BULLISH", "BEARISH"}:
+        return {
+            "score": 0, "state": "WAIT_CONTEXT", "primary_period": primary_period,
+            "reason": "No stable higher-timeframe directional bias is available.",
+        }
+    if atr is None or current_price <= 0:
+        return {
+            "score": 0, "state": "WAIT_DATA", "primary_period": primary_period,
+            "reason": "ATR or current closed-candle price is unavailable.",
+        }
+    bullish = bias.upper() == "BULLISH"
+    local = [row for row in pivot_levels if row.get("period") == primary_period]
+    side = [
+        row for row in local
+        if (float(row["price"]) < current_price if bullish else float(row["price"]) > current_price)
+    ]
+    distances = [abs(current_price - float(row["price"])) for row in side]
+    nearest = min(distances) if distances else None
+    proximity = 0.0 if nearest is None else max(0.0, 1.0 - nearest / (2.0 * atr)) * 30.0
+    nearby_local = [
+        row for row in side
+        if abs(current_price - float(row["price"])) <= 1.5 * atr
+    ]
+    primary_families = {str(row.get("family")) for row in nearby_local}
+    family_agreement = min(1.0, len(primary_families) / 3.0) * 20.0
+
+    # Other intraday periods act as independent context. Count each timeframe
+    # once even if several pivot formulas cluster together on that period.
+    context_radius = max(3.0 * atr, current_price * 0.001)
+    intraday_periods = {
+        str(row.get("period")) for row in pivot_levels
+        if str(row.get("period", "")).startswith("INTRADAY_")
+        and row.get("period") != primary_period
+        and (float(row["price"]) < current_price if bullish else float(row["price"]) > current_price)
+        and abs(current_price - float(row["price"])) <= context_radius
+    }
+    intraday_context = min(1.0, len(intraday_periods) / 3.0) * 15.0
+    macro_periods = {
+        str(row.get("period")) for row in pivot_levels
+        if row.get("period") in {"DAILY", "WEEKLY"}
+        and (float(row["price"]) < current_price if bullish else float(row["price"]) > current_price)
+        and abs(current_price - float(row["price"])) <= context_radius
+    }
+    macro_context = min(1.0, len(macro_periods) / 2.0) * 10.0
+    matching = {
+        str(row.get("type")) for row in patterns
+        if row.get("direction") == bias and row.get("status") in {"CONFIRMED", "ACTIVE"}
+    }
+    opposing = {
+        str(row.get("type")) for row in patterns
+        if row.get("direction") in {"BULLISH", "BEARISH"}
+        and row.get("direction") != bias and row.get("status") in {"CONFIRMED", "ACTIVE"}
+    }
+    pattern_score = (
+        15.0 * len(matching) / (len(matching) + len(opposing))
+        if matching or opposing else 0.0
+    )
+    structure_score = 10.0 if structure_direction.upper() == bias.upper() else 0.0
+    components = {
+        "operative_pivot_proximity": round(proximity, 2),
+        "operative_family_agreement": round(family_agreement, 2),
+        "other_intraday_pivot_alignment": round(intraday_context, 2),
+        "daily_weekly_context": round(macro_context, 2),
+        "confirmed_pattern_alignment": round(pattern_score, 2),
+        "market_structure_alignment": structure_score,
+    }
+    score = round(sum(components.values()), 2)
+    return {
+        "score": score,
+        "state": (
+            "STRONG_CONFLUENCE" if score >= 75
+            else "BUILDING" if score >= 50
+            else "WEAK_CONFLUENCE"
+        ),
+        "primary_period": primary_period,
+        "atr": round(atr, 10),
+        "nearest_local_pivot_distance_atr": round(nearest / atr, 3) if nearest is not None else None,
+        "distinct_operative_families": sorted(primary_families),
+        "aligned_intraday_periods": sorted(intraday_periods),
+        "aligned_macro_periods": sorted(macro_periods),
+        "matching_pattern_families": sorted(matching),
+        "opposing_pattern_families": sorted(opposing),
+        "components": components,
+        "methodology": (
+            "Heuristic multi-timeframe evidence score, not probability or validated performance. "
+            "Confirmed candles only; each supporting timeframe is counted once."
+        ),
+    }
+
 
 
 def _structure_direction(result: MarketStructureResult | None) -> str:
@@ -70,43 +258,93 @@ def build_style_trade_plan(
     patterns: Sequence[dict[str, object]],
     pivot_levels: Sequence[dict[str, object]],
     stale_timeframes: set[str] | None = None,
+    validation_registry: Mapping[str, Mapping[str, object]] | None = None,
+    validated_pattern_signal: bool = False,
+    pivot_confluence_score: float | None = None,
+    minimum_pivot_confluence: float = 50.0,
 ) -> dict[str, object]:
-    """Build a conditional plan only when style, structure, pivots and R:R agree."""
+    """Build a conditional plan or a clearly separated provisional research plan."""
     normalized = style.upper()
     config = STYLE_TIMEFRAMES.get(normalized)
     if config is None:
         return {"status": "WAIT", "reason": "Unknown trading style."}
     stale = stale_timeframes or set()
-    missing = [tf for tf in set(config.values()) | {"1d"}
-               if (len(candles_by_timeframe.get(tf, ())) < (1 if tf == "1d" else 20))
-               or tf in stale]
+    required = {config["bias"], config["structure"], config["entry"], config["pivot"]}
+    missing = [
+        tf for tf in required
+        if len(candles_by_timeframe.get(tf, ())) < 20 or tf in stale
+    ]
     if missing:
-        return {"status": "WAIT", "reason": "Missing, insufficient or stale timeframe archive: "
-                + ", ".join(missing), "timeframes": config, "pivot_levels": list(pivot_levels)}
+        return {
+            "status": "WAIT",
+            "reason": "Missing, insufficient or stale required timeframe archive: " + ", ".join(sorted(missing)),
+            "timeframes": config,
+            "pivot_levels": list(pivot_levels),
+        }
     bias = _structure_direction(structures.get(config["bias"]))
     structure = _structure_direction(structures.get(config["structure"]))
     entry_structure = structures.get(config["entry"])
     if bias not in {"BULLISH", "BEARISH"} or structure != bias:
-        return {"status": "WAIT", "reason": "Higher-timeframe bias and structure are not aligned.",
-                "timeframes": config, "mtf": {"bias": bias, "structure": structure},
-                "pivot_levels": list(pivot_levels)}
-    candidates = [p for p in patterns if p.get("direction") == bias and
-                  p.get("status") in {"CONFIRMED", "ACTIVE"}]
+        return {
+            "status": "WAIT", "reason": "Higher-timeframe bias and structure are not aligned.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "pivot_levels": list(pivot_levels),
+        }
+    if pivot_confluence_score is None or not isfinite(pivot_confluence_score) or (
+        pivot_confluence_score < minimum_pivot_confluence
+    ):
+        return {
+            "status": "WAIT",
+            "reason": (
+                "Multi-timeframe pivot confluence is below "
+                + str(minimum_pivot_confluence)
+                + "/100 or has not been assessed; no conditional plan is issued."
+            ),
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "pivot_confluence_score": pivot_confluence_score,
+            "pivot_levels": list(pivot_levels),
+        }
+    registry = validation_registry or {}
+    candidates = [
+        pattern for pattern in patterns
+        if pattern.get("direction") == bias
+        and pattern.get("status") in {"CONFIRMED", "ACTIVE"}
+    ]
     if not candidates:
-        return {"status": "WAIT", "reason": "No confirmed closed-candle entry pattern agrees with the higher-timeframe bias.",
-                "timeframes": config, "mtf": {"bias": bias, "structure": structure},
-                "pivot_levels": list(pivot_levels)}
+        return {
+            "status": "WAIT",
+            "reason": "No confirmed closed-candle entry pattern agrees with the higher-timeframe bias.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "pivot_confluence_score": pivot_confluence_score,
+            "pivot_levels": list(pivot_levels),
+        }
+    validated_candidates = [
+        pattern for pattern in candidates
+        if backtest_record_qualifies(registry.get(str(pattern.get("type", "")).upper()))
+    ]
+    qualified = bool(validated_pattern_signal and validated_candidates)
+    plan_status = "CONDITIONAL" if qualified else "PROVISIONAL"
     entry_candles = list(candles_by_timeframe[config["entry"]])
     current = entry_candles[-1].close
+    atr = _atr_value(entry_candles)
+    if atr is None:
+        return {
+            "status": "WAIT", "reason": "Execution ATR is unavailable for stop and pivot-distance checks.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+        }
     if entry_structure is None or not entry_structure.swings:
-        return {"status": "WAIT", "reason": "Execution timeframe has no confirmed structural swings.",
-                "timeframes": config, "mtf": {"bias": bias, "structure": structure},
-                "pivot_levels": list(pivot_levels)}
+        return {
+            "status": "WAIT", "reason": "Execution timeframe has no confirmed structural swings.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "pivot_levels": list(pivot_levels),
+        }
     recent_highs = [s.price for s in entry_structure.swings if s.kind == "HIGH"][-4:]
     recent_lows = [s.price for s in entry_structure.swings if s.kind == "LOW"][-4:]
     if not recent_highs or not recent_lows:
-        return {"status": "WAIT", "reason": "Premium/discount needs confirmed swing highs and lows.",
-                "timeframes": config, "mtf": {"bias": bias, "structure": structure}}
+        return {
+            "status": "WAIT", "reason": "Premium/discount needs confirmed swing highs and lows.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+        }
     dealing_high = max(recent_highs)
     dealing_low = min(recent_lows)
     equilibrium = (dealing_high + dealing_low) / 2
@@ -114,79 +352,137 @@ def build_style_trade_plan(
     if (bias == "BULLISH" and location != "DISCOUNT") or (
         bias == "BEARISH" and location != "PREMIUM"
     ):
-        return {"status": "WAIT", "reason": "Price is not in the directional premium/discount half of the confirmed dealing range.",
-                "timeframes": config, "mtf": {"bias": bias, "structure": structure},
-                "premium_discount": {"location": location, "equilibrium": equilibrium,
-                                     "high": dealing_high, "low": dealing_low}}
+        return {
+            "status": "WAIT",
+            "reason": "Price is not in the directional premium/discount half of the confirmed dealing range.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "premium_discount": {"location": location, "equilibrium": equilibrium,
+                                 "high": dealing_high, "low": dealing_low},
+            "pivot_levels": list(pivot_levels),
+        }
+
+    primary_period = f"INTRADAY_{config['pivot'].upper()}"
+    local_pivots = [row for row in pivot_levels if row.get("period") == primary_period]
+    if not local_pivots:
+        return {
+            "status": "WAIT",
+            "reason": f"No verified {config['pivot']} operative pivot set is available; daily pivots are context only for this style.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "pivot_levels": list(pivot_levels),
+        }
+    local_radius = max(atr * 2.5, current * 0.00015)
     if bias == "BULLISH":
-        nearby_pivot_supports = [
-            float(p["price"]) for p in pivot_levels
-            if str(p["level"]).startswith("S") and float(p["price"]) < current
-            and (current - float(p["price"])) / current <= 0.005
+        nearby_local_supports = [
+            float(row["price"]) for row in local_pivots
+            if float(row["price"]) < current and current - float(row["price"]) <= local_radius
         ]
-        if not nearby_pivot_supports:
-            return {"status": "WAIT", "reason": "No nearby daily pivot support confirms the bullish entry area.",
-                    "timeframes": config, "mtf": {"bias": bias, "structure": structure},
-                    "pivot_levels": list(pivot_levels)}
-        supports = [s.price for s in entry_structure.swings if s.kind == "LOW" and s.price < current]
-        supports += [float(p["price"]) for p in pivot_levels
-                     if str(p["level"]).startswith("S") and float(p["price"]) < current]
-        stops = [v for v in supports if v < current]
-        if not stops:
-            return {"status": "WAIT", "reason": "No confirmed support or pivot below entry can define invalidation.",
-                    "timeframes": config, "mtf": {"bias": bias, "structure": structure}}
-        stop = max(stops)
-        risk = current - stop
-        targets = sorted({float(p["price"]) for p in pivot_levels
-                          if str(p["level"]).startswith("R") and float(p["price"]) > current})
-        targets += sorted({s.price for s in entry_structure.swings
-                           if s.kind == "HIGH" and s.price > current})
-        targets = sorted({v for v in targets if v > current})
-        ordered = [v for v in targets if (v - current) / risk >= 1.0]
-    else:
-        nearby_pivot_resistances = [
-            float(p["price"]) for p in pivot_levels
-            if str(p["level"]).startswith("R") and float(p["price"]) > current
-            and (float(p["price"]) - current) / current <= 0.005
-        ]
-        if not nearby_pivot_resistances:
-            return {"status": "WAIT", "reason": "No nearby daily pivot resistance confirms the bearish entry area.",
-                    "timeframes": config, "mtf": {"bias": bias, "structure": structure},
-                    "pivot_levels": list(pivot_levels)}
-        resistances = [s.price for s in entry_structure.swings if s.kind == "HIGH" and s.price > current]
-        resistances += [float(p["price"]) for p in pivot_levels
-                        if str(p["level"]).startswith("R") and float(p["price"]) > current]
-        stops = [v for v in resistances if v > current]
-        if not stops:
-            return {"status": "WAIT", "reason": "No confirmed resistance or pivot above entry can define invalidation.",
-                    "timeframes": config, "mtf": {"bias": bias, "structure": structure}}
-        stop = min(stops)
-        risk = stop - current
-        targets = sorted({float(p["price"]) for p in pivot_levels
-                          if str(p["level"]).startswith("S") and float(p["price"]) < current}, reverse=True)
-        targets += sorted({s.price for s in entry_structure.swings
-                           if s.kind == "LOW" and s.price < current}, reverse=True)
-        ordered = [v for v in sorted(set(targets), reverse=True) if (current - v) / risk >= 1.0]
-    if len(ordered) < 2 or risk <= 0:
-        return {"status": "WAIT", "reason": "Two distinct structural or pivot targets with at least 1R are unavailable.",
+        if not nearby_local_supports:
+            return {
+                "status": "WAIT",
+                "reason": f"No nearby {config['pivot']} pivot support confirms the bullish entry area.",
                 "timeframes": config, "mtf": {"bias": bias, "structure": structure},
-                "pivot_levels": list(pivot_levels)}
+                "pivot_levels": list(pivot_levels),
+            }
+        structural_supports = [
+            swing.price for swing in entry_structure.swings
+            if swing.kind == "LOW" and swing.price < current
+        ]
+        stops = structural_supports + [
+            float(row["price"]) for row in local_pivots if float(row["price"]) < current
+        ]
+        if not stops:
+            return {
+                "status": "WAIT",
+                "reason": "No confirmed support or local pivot below entry can define invalidation.",
+                "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            }
+        stop = max(stops) - atr * 0.12
+        targets = [
+            float(row["price"]) for row in pivot_levels if float(row["price"]) > current
+        ] + [
+            swing.price for swing in entry_structure.swings
+            if swing.kind == "HIGH" and swing.price > current
+        ]
+        ordered = sorted({
+            value for value in targets
+            if (value - current) / (current - stop) >= 1.0
+        })
+    else:
+        nearby_local_resistances = [
+            float(row["price"]) for row in local_pivots
+            if float(row["price"]) > current and float(row["price"]) - current <= local_radius
+        ]
+        if not nearby_local_resistances:
+            return {
+                "status": "WAIT",
+                "reason": f"No nearby {config['pivot']} pivot resistance confirms the bearish entry area.",
+                "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+                "pivot_levels": list(pivot_levels),
+            }
+        structural_resistances = [
+            swing.price for swing in entry_structure.swings
+            if swing.kind == "HIGH" and swing.price > current
+        ]
+        stops = structural_resistances + [
+            float(row["price"]) for row in local_pivots if float(row["price"]) > current
+        ]
+        if not stops:
+            return {
+                "status": "WAIT",
+                "reason": "No confirmed resistance or local pivot above entry can define invalidation.",
+                "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            }
+        stop = min(stops) + atr * 0.12
+        targets = [
+            float(row["price"]) for row in pivot_levels if float(row["price"]) < current
+        ] + [
+            swing.price for swing in entry_structure.swings
+            if swing.kind == "LOW" and swing.price < current
+        ]
+        ordered = sorted({
+            value for value in targets
+            if (current - value) / (stop - current) >= 1.0
+        }, reverse=True)
+    risk = abs(current - stop)
+    if len(ordered) < 2 or risk <= 0:
+        return {
+            "status": "WAIT",
+            "reason": "Two distinct structural or multi-period pivot targets with at least 1R are unavailable.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+            "pivot_levels": list(pivot_levels),
+        }
     tp1, tp2 = ordered[0], ordered[1]
     rr1 = abs(tp1 - current) / risk
     rr2 = abs(tp2 - current) / risk
     if rr1 < 1.0 or rr2 <= rr1:
-        return {"status": "WAIT", "reason": "Target geometry failed reward-to-risk ordering.",
-                "timeframes": config, "mtf": {"bias": bias, "structure": structure}}
+        return {
+            "status": "WAIT", "reason": "Target geometry failed reward-to-risk ordering.",
+            "timeframes": config, "mtf": {"bias": bias, "structure": structure},
+        }
     return {
-        "status": "CONDITIONAL", "direction": bias, "entry": current, "tp1": tp1,
+        "status": plan_status, "direction": bias, "entry": current, "tp1": tp1,
         "tp2": tp2, "sl": stop, "risk_reward_1": round(rr1, 2),
         "risk_reward_2": round(rr2, 2), "timeframes": config,
         "mtf": {"bias": bias, "structure": structure, "entry": bias},
         "entry_pattern": candidates[0].get("name"),
-        "pivot_families": sorted({str(p["family"]) for p in pivot_levels}),
+        "validated_pattern_families": sorted({
+            str(pattern.get("type")) for pattern in validated_candidates
+        }),
+        "signal_qualification": "STRATEGY_BACKTEST_VALIDATED" if qualified else "PROVISIONAL_ONLY",
+        "pivot_families": sorted({str(row["family"]) for row in local_pivots}),
+        "pivot_primary_period": primary_period,
+        "pivot_confluence_score": round(float(pivot_confluence_score), 2),
+        "pivot_context_periods": sorted({
+            str(row.get("period")) for row in pivot_levels
+            if row.get("period") in {"DAILY", "WEEKLY"}
+        }),
         "premium_discount": {"location": location, "equilibrium": equilibrium,
                              "high": dealing_high, "low": dealing_low},
-        "note": "Conditional research levels from confirmed archive structure and prior completed daily pivots; not orders.",
+        "note": (
+            f"{'Backtest-qualified conditional' if qualified else 'PROVISIONAL / NOT STRATEGY-VALIDATED'} "
+            f"research levels from {config['pivot']} pivots, confirmed entry structure and "
+            "available multi-timeframe context. These are not orders or a performance claim."
+        ),
     }
 
 

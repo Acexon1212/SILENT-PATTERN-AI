@@ -125,3 +125,21 @@ Tests cover complete aggregation, OHLCV aggregation, forming-session rejection, 
 ### Phase 4 boundary
 
 The native formula and completed-session aggregation layer is implemented and CI-verified (72 tests passed; Ruff clean in workflow run #85). Market-specific calendar definitions, actual SILENT CORE candle ingestion, weekly holiday calendars and live MTF signal generation remain outside this phase and belong to the SILENT CORE integration / multi-timeframe analysis checkpoints. No trade signal or entry/stop/target is inferred by the pivot calculator.
+
+## Style-aware, all-period pivot integration
+
+The live research scanner now retrieves every CORE archive interval supported by the archive contract: 1m, 5m, 15m, 30m, 1h, 4h and 1d. It derives a completed prior-week candle from daily history when weekly coverage is sufficient.
+
+| Style | Bias | Structure | Entry | Operative pivot source |
+|---|---:|---:|---:|---:|
+| Classic intraday | 1h | 15m | 5m | 15m |
+| Fast / scalping | 15m | 5m | 1m | 5m |
+| Slower intraday | 1d | 4h | 30m | 4h |
+
+All available intraday sets plus daily/weekly context use Classic, Fibonacci, Camarilla, Woodie and DeMark formulas where defined. Only the selected style's operative pivot set can trigger the entry zone. Other intervals and daily/weekly pivots add confluence and may supply target references; they cannot replace a missing operative period.
+
+The 0–100 pivot confluence score reports separate components for operative-level proximity, distinct operative-family agreement, other intraday periods, daily/weekly context, confirmed-pattern alignment and market-structure alignment. It is a heuristic evidence score, not a probability, backtest or predictive-performance claim.
+
+A separate signal authorization rule remains in force: a pattern detector result or forward-return event study is not a strategy backtest. When the price geometry, style-matched pivot support/resistance, confirmed market structure, premium/discount location and 50/100 pivot-confluence floor agree, the app may show an Entry/TP1/TP2/SL **PROVISIONAL RESEARCH PLAN**. This exposes the levels without representing them as a qualified signal. Promotion to **CONDITIONAL** requires a matching pattern family with a reproducible strategy-backtest record (at least 30 closed trades, positive net expectancy, profit factor >= 1.2, genuine out-of-sample evaluation, costs included, and dataset/report provenance), and the validated pattern signal must itself be BUY or SELL. No qualifying strategy-backtest records are currently registered in the API, so any plan generated from the current registry remains explicitly PROVISIONAL; the qualified pattern signal remains WAIT until a valid record is supplied.
+
+Live acceptance is still required for each instrument: all levels are built only from available authenticated CORE archive candles; UTC daily/weekly boundaries may differ from broker FX rollover or exchange session boundaries.

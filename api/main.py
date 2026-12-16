@@ -14,13 +14,17 @@ from silent_pattern_ai.detectors import EvaluationContext
 from silent_pattern_ai.harmonics import detect_harmonic_patterns
 from silent_pattern_ai.institutional import detect_fair_value_gaps, detect_order_blocks
 from silent_pattern_ai.market_structure import analyze_market_structure
-from silent_pattern_ai.pattern_signal import build_evidence_meter
+from silent_pattern_ai.pattern_signal import (
+    build_evidence_meter,
+    build_pattern_signal,
+)
 from silent_pattern_ai.supabase_archive import SupabaseArchiveError, SupabaseArchiveReader
 from silent_pattern_ai.trade_planning import (
     STYLE_TIMEFRAMES,
+    build_pivot_confluence_score,
+    build_style_pivot_levels,
     build_style_trade_plan,
     calculate_market_context,
-    calculate_pivot_families,
 )
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -81,6 +85,12 @@ def timeframe_seconds(timeframe: str) -> int:
         raise HTTPException(status_code=422, detail="Unsupported timeframe.")
 
 
+def archive_provider_matches(rows, expected_provider: str) -> bool:
+    """Prevent cross-provider candle mixing across the multi-timeframe scan."""
+    providers = {item.provider for item in rows}
+    return bool(rows) and len(providers) == 1 and providers == {expected_provider}
+
+
 @app.get("/healthz")
 def healthz():
     configured = bool(SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY)
@@ -106,7 +116,12 @@ def scan_patterns(
     if style_frames is None:
         raise HTTPException(status_code=422, detail="Unsupported trading style.")
     timeframe = style_frames["entry"]
-    requested_frames = sorted(set(style_frames.values()) | {"1d"})
+    # Pull every CORE-archived pivot period for context. Only the style's
+    # configured pivot timeframe is operative; missing optional periods do not
+    # block a setup when its required context / structure / entry frames exist.
+    requested_frames = sorted(
+        set(style_frames.values()) | {"1m", "5m", "15m", "30m", "1h", "4h", "1d"}
+    )
     archives = {}
     archive_errors = {}
     for frame in requested_frames:
@@ -134,6 +149,7 @@ def scan_patterns(
             "reasons": ["The selected archive series mixes provider/feed sources. No cross-source pattern scan was run."],
         }
 
+    entry_provider = archived[0].provider
     candles = tuple(item.candle for item in archived)
     if not candles:
         return {
@@ -199,6 +215,13 @@ def scan_patterns(
         frame_sources = {(item.provider, item.feed) for item in rows}
         if len(frame_sources) > 1:
             archive_errors[frame] = "This timeframe mixes provider/feed sources."
+            archives[frame] = []
+            continue
+        if not archive_provider_matches(rows, entry_provider):
+            archive_errors[frame] = (
+                "This timeframe uses a different provider from the execution series; "
+                "cross-provider pivot confluence was rejected."
+            )
             archives[frame] = []
             continue
         frame_age = max(0.0, (datetime.now(UTC) - rows[-1].observed_at).total_seconds())
@@ -288,39 +311,79 @@ def scan_patterns(
             "weight": 0.75 * max(0.15, 1.0 - distance / proximity_radius),
         })
 
-    daily_rows = archives.get("1d", [])
-    pivot_levels = calculate_pivot_families(daily_rows[-1].candle) if daily_rows else []
+    pivot_source_candles = {
+        frame: rows for frame, rows in candles_by_timeframe.items()
+        if frame not in stale_timeframes
+    }
+    pivot_levels = build_style_pivot_levels(
+        style=trading_style,
+        candles_by_timeframe=pivot_source_candles,
+        as_of=as_of,
+    )
     for level in pivot_levels:
         price = float(level["price"])
         distance = abs(current_price - price)
         if distance <= proximity_radius * 2:
-            is_support = str(level["level"]).startswith("S")
+            kind = "SUPPORT" if price < current_price else "RESISTANCE"
             pivot_zones.append({
-                "kind": "SUPPORT" if is_support else "RESISTANCE",
+                "kind": kind,
                 "family": level["family"], "level": level["level"],
+                "period": level.get("period"),
+                "source_timeframe": level.get("source_timeframe"),
                 "lower": price, "upper": price, "midpoint": price,
-                "bias": ("BULLISH" if current_price >= price else "BEARISH")
-                        if is_support else
-                        ("BEARISH" if current_price <= price else "BULLISH"),
+                "bias": "BULLISH" if kind == "SUPPORT" else "BEARISH",
                 "distance_fraction": distance / current_price,
-                "weight": 0.55 * max(0.1, 1.0 - distance / (proximity_radius * 2)),
+                "weight": (0.65 if level.get("period", "").startswith("INTRADAY_") else 0.4)
+                          * max(0.1, 1.0 - distance / (proximity_radius * 2)),
             })
 
+    required_stale = any(
+        frame in stale_timeframes
+        for frame in {style_frames["bias"], style_frames["structure"],
+                      style_frames["entry"], style_frames["pivot"]}
+    )
     evidence_meter = build_evidence_meter(
-        patterns, pivot_zones, stale=stale or bool(stale_timeframes),
+        patterns, pivot_zones, stale=stale or required_stale,
         candle_count=len(candles), validation_registry=validated_pattern_registry,
     )
-    pattern_signal = evidence_meter
+    pattern_signal = build_pattern_signal(
+        patterns, validated_pattern_registry,
+        stale=stale or required_stale, candle_count=len(candles),
+    )
     market_context = calculate_market_context(candles, structure)
+    bias_structure = structures_by_timeframe.get(style_frames["bias"])
+    bias_direction = (
+        bias_structure.breaks[-1].direction
+        if bias_structure and bias_structure.breaks
+        else bias_structure.regime if bias_structure else "UNKNOWN"
+    )
+    setup_structure = structures_by_timeframe.get(style_frames["structure"])
+    setup_direction = (
+        setup_structure.breaks[-1].direction
+        if setup_structure and setup_structure.breaks
+        else setup_structure.regime if setup_structure else "UNKNOWN"
+    )
+    pivot_score = build_pivot_confluence_score(
+        current_price=current_price,
+        entry_candles=candles,
+        bias=bias_direction,
+        pivot_levels=pivot_levels,
+        patterns=patterns,
+        structure_direction=setup_direction,
+        pivot_timeframe=style_frames["pivot"],
+    )
     trade_plan = build_style_trade_plan(
         style=trading_style, candles_by_timeframe=candles_by_timeframe,
         structures=structures_by_timeframe, patterns=patterns,
         pivot_levels=pivot_levels, stale_timeframes=stale_timeframes,
+        validation_registry=validated_pattern_registry,
+        validated_pattern_signal=pattern_signal.get("position") in {"BUY", "SELL"},
+        pivot_confluence_score=float(pivot_score.get("score", 0)),
     )
     plan_attached = False
     for pattern in patterns:
         pattern["trade_plan"] = (
-            trade_plan if not plan_attached and trade_plan.get("status") == "CONDITIONAL"
+            trade_plan if not plan_attached and trade_plan.get("status") in {"CONDITIONAL", "PROVISIONAL"}
             and pattern.get("direction") == trade_plan.get("direction")
             and pattern.get("status") in {"CONFIRMED", "ACTIVE"} else None
         )
@@ -359,7 +422,9 @@ def scan_patterns(
         "mixed_sources": False,
         "directional_meter": {**evidence_meter, "position": meter_position, "bullish_count": bullish_count, "bearish_count": bearish_count, "reason": meter_reason},
         "pivot_zones": pivot_zones,
+        "pivot_primary_timeframe": style_frames["pivot"],
         "pivot_levels": pivot_levels,
+        "pivot_score": pivot_score,
         "market_context": market_context,
         "trade_plan": trade_plan,
         "pattern_signal": pattern_signal,

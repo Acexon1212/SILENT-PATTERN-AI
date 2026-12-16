@@ -72,3 +72,7 @@
 .market-context-row span{font:9px 'DM Mono',monospace;color:var(--muted);letter-spacing:.6px}
 .market-context-row strong{font:600 9px 'DM Mono',monospace;color:#c8d6e4;text-align:right;overflow-wrap:anywhere}
 .market-context small{font-size:8px;line-height:1.5;color:var(--muted)}
+
+.pivot-score-card{display:grid;gap:4px;margin-top:9px;padding:10px;border:1px solid #294257;border-radius:8px;background:#0a131e}
+.pivot-score-card strong{font:600 15px 'DM Mono',monospace;color:var(--cyan)}
+.pivot-score-card span{font-size:9px;line-height:1.5;color:var(--muted)}
