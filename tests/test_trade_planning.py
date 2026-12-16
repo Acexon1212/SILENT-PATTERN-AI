@@ -431,3 +431,56 @@ def test_backtest_qualified_pattern_can_promote_a_provisional_plan():
     )
     assert result["status"] == "CONDITIONAL"
     assert result["signal_qualification"] == "STRATEGY_BACKTEST_VALIDATED"
+
+
+def test_bearish_plan_skips_near_duplicate_targets_and_uses_next_distinct_level():
+    as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    frames = {"1h": 60, "15m": 15, "5m": 5}
+    candles_by_timeframe = {
+        timeframe: [
+            Candle(
+                symbol="GBPUSD", timeframe=timeframe,
+                opened_at=as_of - timedelta(minutes=(20 - index) * minutes),
+                closed_at=as_of - timedelta(minutes=(19 - index) * minutes),
+                open=1.105, high=1.110, low=1.100, close=1.104,
+            )
+            for index in range(20)
+        ]
+        for timeframe, minutes in frames.items()
+    }
+    pivot_time = as_of - timedelta(minutes=30)
+    entry_swings = (
+        SwingPoint("HIGH", 1.15, pivot_time, pivot_time, 10),
+        SwingPoint("LOW", 1.05, pivot_time, pivot_time, 11),
+    )
+    structures = {
+        timeframe: MarketStructureResult(
+            symbol="GBPUSD", timeframe=timeframe, as_of=as_of,
+            swings=entry_swings if timeframe == "5m" else (),
+            breaks=(), equal_levels=(), sweeps=(), zones=(),
+            regime="BEARISH", displacements=(), limitations=(),
+        )
+        for timeframe in frames
+    }
+    levels = [
+        {"period": "INTRADAY_15M", "family": "CLASSIC", "level": "R1", "price": 1.11},
+        {"period": "INTRADAY_15M", "family": "CAMARILLA", "level": "R1", "price": 1.09},
+        {"period": "DAILY", "family": "CLASSIC", "level": "S1", "price": 1.089},
+        {"period": "WEEKLY", "family": "CLASSIC", "level": "S2", "price": 1.07},
+    ]
+    result = build_style_trade_plan(
+        style="CLASSIC_INTRADAY",
+        candles_by_timeframe=candles_by_timeframe,
+        structures=structures,
+        patterns=[{
+            "type": "CANDLESTICK", "direction": "BEARISH",
+            "status": "CONFIRMED", "name": "Bearish Engulfing",
+        }],
+        pivot_levels=levels,
+        pivot_confluence_score=80,
+    )
+    assert result["status"] == "PROVISIONAL"
+    assert result["direction"] == "BEARISH"
+    assert result["tp1"] == 1.09
+    assert result["tp2"] == 1.07
+    assert (result["tp2"] - result["tp1"]) <= -0.25 * (result["entry"] - result["sl"])

@@ -262,6 +262,7 @@ def build_style_trade_plan(
     validated_pattern_signal: bool = False,
     pivot_confluence_score: float | None = None,
     minimum_pivot_confluence: float = 50.0,
+    minimum_target_separation_r: float = 0.25,
 ) -> dict[str, object]:
     """Build a conditional plan or a clearly separated provisional research plan."""
     normalized = style.upper()
@@ -444,6 +445,16 @@ def build_style_trade_plan(
             if (current - value) / (stop - current) >= 1.0
         }, reverse=True)
     risk = abs(current - stop)
+    if risk > 0:
+        # Different pivot families/timeframes can print nearly identical prices.
+        # Treat targets closer than 0.25R as one practical target cluster so TP2
+        # represents a meaningfully separate objective rather than false precision.
+        minimum_target_gap = risk * minimum_target_separation_r
+        separated: list[float] = []
+        for target in ordered:
+            if not separated or abs(target - separated[-1]) >= minimum_target_gap:
+                separated.append(target)
+        ordered = separated
     if len(ordered) < 2 or risk <= 0:
         return {
             "status": "WAIT",
