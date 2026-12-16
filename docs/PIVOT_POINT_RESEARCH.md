@@ -133,7 +133,7 @@ The live research scanner now retrieves every CORE archive interval supported by
 | Style | Bias | Structure | Entry | Operative pivot source |
 |---|---:|---:|---:|---:|
 | Classic intraday | 1h | 15m | 5m | 15m |
-| Fast / scalping | 15m | 5m | 1m | 15m |
+| Fast / scalping | 15m | 5m | 1m | 5m |
 | Slower intraday | 1d | 4h | 30m | 4h |
 
 All available intraday sets plus daily/weekly context use Classic, Fibonacci, Camarilla, Woodie and DeMark formulas where defined. Only the selected style's operative pivot set can trigger the entry zone. Other intervals and daily/weekly pivots add confluence and may supply target references; they cannot replace a missing operative period.
