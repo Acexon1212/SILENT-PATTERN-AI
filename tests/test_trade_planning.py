@@ -112,9 +112,9 @@ def test_pivot_score_is_auditable_and_not_a_probability():
     assert 0 <= result["score"] <= 100
     assert result["state"] in {"STRONG_CONFLUENCE", "BUILDING", "WEAK_CONFLUENCE"}
     assert set(result["components"]) == {
-        "local_pivot_proximity", "distinct_family_agreement",
-        "daily_weekly_context", "confirmed_pattern_alignment",
-        "market_structure_alignment",
+        "operative_pivot_proximity", "operative_family_agreement",
+        "other_intraday_pivot_alignment", "daily_weekly_context",
+        "confirmed_pattern_alignment", "market_structure_alignment",
     }
     assert "not probability" in result["methodology"]
 
@@ -168,3 +168,66 @@ def test_market_context_labels_volume_and_cvd_as_candle_proxies():
     assert context["flow"]["poc"] > 0
     assert context["flow"]["cvd_is_true_orderflow"] is False
     assert context["flow"]["cvd_proxy"] > 0
+
+def test_all_available_intraday_periods_contribute_to_the_pivot_map():
+    as_of = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    candles_by_timeframe = {}
+    for timeframe, minutes in (
+        ("1m", 1), ("5m", 5), ("15m", 15),
+        ("30m", 30), ("1h", 60), ("4h", 240),
+    ):
+        opened = as_of - timedelta(minutes=minutes)
+        candles_by_timeframe[timeframe] = [
+            Candle(
+                symbol="EURUSD", timeframe=timeframe,
+                opened_at=opened, closed_at=as_of,
+                open=1.10, high=1.105, low=1.095, close=1.102,
+            )
+        ]
+    levels = build_style_pivot_levels(
+        style="FAST_SCALPING", candles_by_timeframe=candles_by_timeframe,
+        as_of=as_of,
+    )
+    periods = {row["period"] for row in levels}
+    assert periods == {
+        "INTRADAY_1M", "INTRADAY_5M", "INTRADAY_15M",
+        "INTRADAY_30M", "INTRADAY_1H", "INTRADAY_4H",
+    }
+
+
+def test_multi_timeframe_pivot_score_counts_supporting_periods_once():
+    start = datetime(2026, 12, 16, tzinfo=UTC)
+    candles = [
+        Candle(
+            symbol="EURUSD", timeframe="1m",
+            opened_at=start + timedelta(minutes=index),
+            closed_at=start + timedelta(minutes=index + 1),
+            open=1.10, high=1.101, low=1.099, close=1.1005,
+        )
+        for index in range(16)
+    ]
+    levels = []
+    for period, families in (
+        ("INTRADAY_15M", ("CLASSIC", "FIBONACCI", "CAMARILLA", "WOODIE")),
+        ("INTRADAY_5M", ("CLASSIC", "FIBONACCI", "WOODIE")),
+        ("INTRADAY_1H", ("CLASSIC", "CAMARILLA")),
+        ("DAILY", ("CLASSIC",)),
+        ("WEEKLY", ("CLASSIC",)),
+    ):
+        for family in families:
+            levels.append({
+                "period": period, "family": family, "level": "S1",
+                "price": 1.1002,
+            })
+    result = build_pivot_confluence_score(
+        current_price=1.1005, entry_candles=candles, bias="BULLISH",
+        pivot_levels=levels,
+        patterns=[{"type": "ORDER_BLOCK", "direction": "BULLISH", "status": "CONFIRMED"}],
+        structure_direction="BULLISH", pivot_timeframe="15m",
+    )
+    assert result["aligned_intraday_periods"] == ["INTRADAY_1H", "INTRADAY_5M"]
+    assert result["aligned_macro_periods"] == ["DAILY", "WEEKLY"]
+    assert result["components"]["other_intraday_pivot_alignment"] > 0
+    assert result["components"]["daily_weekly_context"] > 0
+
+
