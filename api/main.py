@@ -14,7 +14,11 @@ from silent_pattern_ai.detectors import EvaluationContext
 from silent_pattern_ai.harmonics import detect_harmonic_patterns
 from silent_pattern_ai.institutional import detect_fair_value_gaps, detect_order_blocks
 from silent_pattern_ai.market_structure import analyze_market_structure
-from silent_pattern_ai.pattern_signal import build_evidence_meter
+from silent_pattern_ai.pattern_signal import (
+    backtest_record_qualifies,
+    build_evidence_meter,
+    build_pattern_signal,
+)
 from silent_pattern_ai.supabase_archive import SupabaseArchiveError, SupabaseArchiveReader
 from silent_pattern_ai.trade_planning import (
     STYLE_TIMEFRAMES,
@@ -329,13 +333,11 @@ def scan_patterns(
         patterns, pivot_zones, stale=stale or required_stale,
         candle_count=len(candles), validation_registry=validated_pattern_registry,
     )
-    pattern_signal = evidence_meter
-    market_context = calculate_market_context(candles, structure)
-    trade_plan = build_style_trade_plan(
-        style=trading_style, candles_by_timeframe=candles_by_timeframe,
-        structures=structures_by_timeframe, patterns=patterns,
-        pivot_levels=pivot_levels, stale_timeframes=stale_timeframes,
+    pattern_signal = build_pattern_signal(
+        patterns, validated_pattern_registry,
+        stale=stale or bool(stale_timeframes), candle_count=len(candles),
     )
+    market_context = calculate_market_context(candles, structure)
     bias_structure = structures_by_timeframe.get(style_frames["bias"])
     bias_direction = (
         bias_structure.breaks[-1].direction
@@ -356,6 +358,18 @@ def scan_patterns(
         patterns=patterns,
         structure_direction=setup_direction,
         pivot_timeframe=style_frames["pivot"],
+    )
+    validated_trade_patterns = [
+        pattern for pattern in patterns
+        if backtest_record_qualifies(
+            validated_pattern_registry.get(str(pattern.get("type", "")).upper())
+        )
+    ]
+    trade_plan = build_style_trade_plan(
+        style=trading_style, candles_by_timeframe=candles_by_timeframe,
+        structures=structures_by_timeframe, patterns=validated_trade_patterns,
+        pivot_levels=pivot_levels, stale_timeframes=stale_timeframes,
+        pivot_confluence_score=float(pivot_score.get("score", 0)),
     )
     plan_attached = False
     for pattern in patterns:
